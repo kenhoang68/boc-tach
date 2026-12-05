@@ -144,3 +144,22 @@ test("MuPDF: đọc lại nhiều lần + ép GC không crash", { skip: !has("lo
   const bytes = new Uint8Array(readFileSync(FX("loan.ai")));
   for (let i = 0; i < 3; i++) { const cap = capture(mupdf, bytes); assert.ok(cap.shapes.length > 0); if (global.gc) global.gc(); }
 });
+
+test("Rãnh dây nguồn LED từ DXF mẫu", { skip: !has("../mau/ranh-nguon-led.dxf") && "thiếu tests/mau/ranh-nguon-led.dxf" }, async (t) => {
+  const { ranhFromDxf } = await import("../site/app/dxfin.js");
+  const R = await import("../site/app/rules.js");
+  const m = ranhFromDxf(readFileSync(FX("../mau/ranh-nguon-led.dxf"), "utf8"), "Rãnh chuẩn");
+  await t.test("đọc đúng chữ U 72×138 + khe 40×6, giữa đế mẫu", () => {
+    assert.equal(m.rings.length, 2); assert.equal(m.w, 72); assert.equal(m.h, 138);
+    assert.deepEqual(m.rings, R.DEFAULT_RANH[0].rings);
+  });
+  if (!has("chinh.ai")) return;
+  await t.test("đế LED đơn Chinh khoét rãnh giữa biển, không chạm lỗ vít", async () => {
+    const { A, out } = await run(FX("chinh.ai"), "led", "CHINH");
+    assert.ok(out.phieu.some((l) => l === "Đế LED khoét Rãnh chuẩn (72×138mm) đặt giữa biển"), out.phieu.join("\n"));
+    const de = out.sheets.find((s) => s.mat === "Mica trắng sữa 2mm");
+    const g = de.placed[0], aRanh = 72 * 138 - 62 * 133 + 40 * 6;
+    const aDe = G.area(G.diff(A.plate, [])) - 4 * Math.PI * 25;
+    assert.ok(Math.abs(G.area(g) - (aDe - aRanh)) < 5, `${G.area(g)} vs ${aDe - aRanh}`);
+  });
+});

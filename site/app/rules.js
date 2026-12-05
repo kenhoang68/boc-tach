@@ -11,6 +11,12 @@ export const DEFAULT_SET = {
   gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false,
   loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5,
 };
+// Mẫu rãnh dây nguồn LED mặc định (từ file "mica trang sua .dxf" của xưởng): toạ độ mm tính từ tâm đế, Y hướng xuống.
+// Chữ U ngược 72×138 (lòng rãnh 5mm) + khe 40×6, đặt giữa đế.
+export const DEFAULT_RANH = [{ ten: "Rãnh chuẩn", w: 72, h: 138, rings: [
+  [[20, -51.927], [-20, -51.927], [-20, -57.927], [20, -57.927]],
+  [[31, 69], [31, -64], [-31, -64], [-31, 69], [-36, 69], [-36, -69], [36, -69], [36, 69]],
+] }];
 export const LOAI = { re: "Giá rẻ", trung_alu: "Trung ALU", trung_inox: "Trung INOX", led: "Đèn LED" };
 export const NEN_MAT = ["Alu vàng gương 3mm", "Alu xước bạc 3mm", "Alu vàng xước 3mm", "Alu trắng sữa 3mm", "INOX304 gương vàng 1mm", "INOX304 xước bạc 1mm", "INOX304 xước vàng 1mm", "INOX304 xước đen 1mm", "INOX304 gương đồng 1mm"];
 
@@ -296,7 +302,21 @@ export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
   const phoi = []; // {mat, ma, g}
   const lop = [];
   if (loai === "trung_alu" || loai === "trung_inox") { lop.push(["L1-DE", "Đế", "Mica trắng sữa 2mm", base], ["L2-LOT", "Lót giữa", "Mica trong 3mm", base]); }
-  if (loai === "led") { lop.push(["L1-DE", "Đế (chưa có rãnh dây nguồn)", "Mica trắng sữa 2mm", base], ["L2-VIEN", `Khung viền rỗng ${S.vienLED}mm`, "Mica cháo 3mm", G.diff(base, G.offset(plate, -S.vienLED, "miter"))], ["L3-DANDEN", "Dẫn đèn", "Mica cháo 3mm", base]); }
+  let ranhNote = "";
+  if (loai === "led") {
+    let de = base, ten = "Đế (không khoét rãnh dây nguồn)";
+    const mau = S.ranhMau === undefined ? DEFAULT_RANH[0] : S.ranhMau; // null = không khoét
+    if (mau && mau.rings && mau.rings.length) {
+      const cx = (PB[0] + PB[2]) / 2, cy = (PB[1] + PB[3]) / 2;
+      const rg = G.union(...mau.rings.map((r) => G.fromRings([r.map(([x, y]) => [x + cx, y + cy])])));
+      de = G.diff(base, rg); ten = `Đế khoét ${mau.ten}`;
+      ranhNote = `Đế LED khoét ${mau.ten} (${mau.w}×${mau.h}mm) đặt giữa biển`;
+      const ra = G.area(G.diff(rg, G.offset(plate, -2, "miter"))), va = G.area(G.inter(rg, G.offset(holes, 2, "round")));
+      if (ra > 0.01) ranhNote += " — CẢNH BÁO: rãnh sát/vượt mép đế, kiểm tra lại";
+      if (va > 0.01) ranhNote += " — CẢNH BÁO: rãnh chạm lỗ vít";
+      notes.push(ranhNote);
+    }
+    lop.push(["L1-DE", ten, "Mica trắng sữa 2mm", de], ["L2-VIEN", `Khung viền rỗng ${S.vienLED}mm`, "Mica cháo 3mm", G.diff(base, G.offset(plate, -S.vienLED, "miter"))], ["L3-DANDEN", "Dẫn đèn", "Mica cháo 3mm", base]); }
   lop.push(["NEN", "Nền", nenMat, nen]);
   for (const [ma, , mat, g] of lop) phoi.push({ mat, ma, g });
   const prints = []; // {ten, piece, items, opts}
@@ -361,7 +381,7 @@ export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
   L.push("", "FILE CẮT:");
   for (const s of sheets) L.push(`  ${nhomOf(s.mat)}/${s.mat}: ${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} chi tiết nhỏ dư (x3)` : ""}`);
   if (prints.length) { L.push("", "FILE IN UV (CMYK SWOP 300dpi + Spot Color 1 = trắng):"); for (const p of prints) L.push(`  ${p.ten}: ${p.W}×${p.H}px`); }
-  if (loai === "led") L.push("", "LƯU Ý: đế chưa có rãnh dây nguồn — chờ file mẫu rãnh.");
+  if (loai === "led" && !ranhNote) L.push("", "LƯU Ý: đế LED không khoét rãnh dây nguồn.");
   zipFiles.push([`${maDon}_phieu-boc-tach.txt`, L.join("\r\n")]);
   return { zipFiles, sheets, prints, phieu: L, nen, thung };
 }

@@ -97,7 +97,7 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px}
 .stage canvas{display:block;width:100%;height:auto;cursor:pointer}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-.info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
 .box{background:var(--soft);border-radius:9px;padding:9px 11px;font-size:12px;color:var(--mut)}
 .box b,.box select{display:block;font-size:14px;color:var(--ink);margin-top:2px}
 .box select{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px;background:var(--card)}
@@ -133,6 +133,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
         <div class="box">Vật liệu nền<select id="nenMat"></select></div>
         <div class="box">Viền biển<select id="plateSel"></select></div>
         <div class="box" id="khoanBox">Lỗ vít<b id="loLbl"></b></div>
+        <div class="box" id="ranhBox" hidden>Rãnh dây nguồn (đế)<select id="ranhSel"></select></div>
       </div>
     </div>
     <div class="card">
@@ -186,6 +187,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 <dialog id="dlg"><div class="dlg">
   <h2>Kho mica màu</h2><p class="mut" style="margin:0 0 8px;font-size:13px">Màu chi tiết khớp màu kho thì cắt mica màu đó; không khớp thì cắt mica trắng rồi in UV.</p>
   <div class="kho" id="kho"></div><button class="btn2" id="khoAdd" style="margin-top:8px">+ Thêm màu</button>
+  <h2 style="margin-top:16px">Mẫu rãnh dây nguồn LED</h2><p class="mut" style="margin:0 0 8px;font-size:13px">File DXF mẫu: hình lớn nhất là tấm đế, các hình bên trong (trừ lỗ tròn) là rãnh. Rãnh được đặt vào giữa đế biển.</p>
+  <div class="kho" id="ranhList"></div><button class="btn2" id="ranhAdd" style="margin-top:8px">+ Tải file DXF mẫu</button><input type="file" id="ranhFile" accept=".dxf" hidden><p class="note" id="ranhMsg"></p>
   <h2 style="margin-top:16px">Thông số xưởng</h2><div class="params" id="params"></div>
   <div class="act"><button class="btn2" id="setReset">Khôi phục mặc định</button><button class="btn" id="setClose" style="flex:1">Lưu</button></div>
 </div></dialog>
@@ -204,6 +207,8 @@ const S = Object.assign({}, DEF_SET, store.get("bt_set", {}));
 let kho = store.get("bt_kho", DEF_KHO);
 let loai = store.get("bt_loai", "trung_inox");
 let renaming = null;
+let ranhList = store.get("bt_ranh", R ? R.DEFAULT_RANH : []);
+let ranhChon = store.get("bt_ranhChon", 0);
 let A = null, els = [], sel = new Set(), img = null, view = { s: 1, ox: 0, oy: 0 }, fileName = "", built = null;
 
 // ---------- worker ----------
@@ -257,8 +262,12 @@ function fillMatOptions() {
   $("#bDem").innerHTML = `<option value="">Đệm…</option>` + demOpts().map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
   const LO = loai === "re" ? S.loRe : S.loTrung;
   $("#khoanBox").innerHTML = loai === "re" ? `Lỗ vít<label style="margin:4px 0 0;color:var(--ink);font-size:13px"><input type="checkbox" id="kk"${S.khongKhoan ? " checked" : ""}> Dán băng dính, không khoan</label>` : `Lỗ vít<b>4 × Ø${LO} · cách 2 mép góc ${S.loCachMep}mm</b>`;
+  $("#ranhBox").hidden = loai !== "led";
+  if (ranhChon >= ranhList.length) ranhChon = ranhList.length ? 0 : -1;
+  $("#ranhSel").innerHTML = ranhList.map((r, i) => `<option value="${i}"${i === ranhChon ? " selected" : ""}>${esc(r.ten)} · ${r.w}×${r.h}mm</option>`).join("") + `<option value="-1"${ranhChon < 0 ? " selected" : ""}>Không khoét rãnh</option>`;
   const kk = $("#kk"); if (kk) kk.onchange = () => { S.khongKhoan = kk.checked; store.set("bt_set", S); };
 }
+$("#ranhSel").onchange = (e) => { ranhChon = +e.target.value; store.set("bt_ranhChon", ranhChon); };
 $("#nenMat").onchange = (e) => { if (A) A.nenMat = e.target.value; };
 const demOpts = () => [["", "—"], ["3", "3mm"], ["5", "5mm"], ["3+5", "3+5mm"], ["3+3", "3+3mm"]];
 function khoHas(mat) { return kho.some((k) => mat.startsWith(k.ten + " ")); }
@@ -332,7 +341,8 @@ new ResizeObserver(() => draw()).observe(cv.parentElement);
 $("#go").onclick = () => {
   if (!A) return;
   go(3); built = null; $("#dl").disabled = true; $("#sheets").innerHTML = ""; $("#phieu").textContent = "—"; $("#err3").style.display = "none"; progTarget = 3;
-  worker.postMessage({ type: "build", loai, kho, S, ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll() });
+  const SB = Object.assign({}, S, { ranhMau: loai === "led" && ranhChon >= 0 ? ranhList[ranhChon] : null });
+  worker.postMessage({ type: "build", loai, kho, S: SB, ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll() });
 };
 function onBuilt(m) {
   progEl(3).box.classList.remove("on"); built = m;
@@ -371,15 +381,27 @@ $("#s1").onclick = () => go(1); $("#s2").onclick = () => A && go(2); $("#s3").on
 const PARAMS = [["gapLaser", "Khe phôi laser (mm)"], ["gapCNC", "Khe phôi CNC alu (mm)"], ["daoCNC", "Đường kính dao CNC (mm)"], ["sheetW", "Khổ rộng tấm xếp (mm)"], ["loCachMep", "Tâm lỗ vít cách mép (mm)"], ["loTrung", "Ø lỗ vít Trung/LED (mm)"], ["loRe", "Ø lỗ vít giá rẻ (mm)"], ["loiTo", "Lõi to cắt rời từ (mm²)"], ["nhoCanh", "Chi tiết nhỏ x3: cạnh < (mm)"], ["nhoDT", "Chi tiết nhỏ x3: diện tích < (mm²)"], ["vienLED", "Bản khung viền LED (mm)"], ["gopSat", "Nối mảnh sát nhau < (mm)"], ["thuMau", "In: màu thu vào (mm)"], ["thuTrang", "In: trắng thu thêm (mm)"], ["netDinhVi", "Nét định vị (mm)"], ["saiSoMau", "Sai số khớp màu kho"]];
 function renderSet() {
   $("#kho").innerHTML = kho.map((k, i) => `<div class="kr"><input type="color" value="${esc(k.hex)}" data-i="${i}" data-f="hex" aria-label="Màu"><input type="text" value="${esc(k.ten)}" data-i="${i}" data-f="ten" aria-label="Tên"><button class="btn2" data-del="${i}" aria-label="Xoá">✕</button></div>`).join("");
+  $("#ranhList").innerHTML = ranhList.map((r, i) => `<div class="kr"><span class="mut" style="font-size:12px;text-align:center">${r.w}×${r.h}</span><input type="text" value="${esc(r.ten)}" data-ri="${i}" aria-label="Tên mẫu rãnh"><button class="btn2" data-rdel="${i}" aria-label="Xoá mẫu">✕</button></div>`).join("") || '<p class="mut" style="margin:0">Chưa có mẫu rãnh.</p>';
   $("#params").innerHTML = PARAMS.map(([k, t]) => `<div><label for="p_${k}">${t}</label><input id="p_${k}" type="number" step="any" value="${S[k]}" data-k="${k}"></div>`).join("");
 }
 $("#openSet").onclick = () => { renderSet(); $("#dlg").showModal(); };
 $("#kho").oninput = (e) => { const i = e.target.dataset.i; if (i != null) kho[i][e.target.dataset.f] = e.target.value; };
 $("#kho").onclick = (e) => { const d = e.target.dataset.del; if (d != null) { kho.splice(+d, 1); renderSet(); } };
+$("#ranhList").oninput = (e) => { const i = e.target.dataset.ri; if (i != null) ranhList[i].ten = e.target.value; };
+$("#ranhList").onclick = (e) => { const d = e.target.dataset.rdel; if (d != null) { ranhList.splice(+d, 1); renderSet(); } };
+$("#ranhAdd").onclick = () => $("#ranhFile").click();
+$("#ranhFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const { ranhFromDxf } = await import("./app/dxfin.js");
+    const m = ranhFromDxf(await f.text(), f.name.replace(/\.dxf$/i, "").trim() || "Mẫu rãnh");
+    ranhList.push(m); $("#ranhMsg").textContent = `Đã thêm "${m.ten}": rãnh ${m.w}×${m.h}mm (đế mẫu ${m.mauW}×${m.mauH}mm).`; renderSet();
+  } catch (err) { $("#ranhMsg").textContent = "Không đọc được file DXF: " + (err.message || err); }
+};
 $("#khoAdd").onclick = () => { kho.push({ ten: "Mica màu mới", hex: "#3366cc" }); renderSet(); };
 $("#params").oninput = (e) => { const k = e.target.dataset.k; if (k) S[k] = parseFloat(e.target.value) || 0; };
-$("#setReset").onclick = () => { Object.assign(S, DEF_SET); kho = JSON.parse(JSON.stringify(DEF_KHO)); renderSet(); };
-$("#setClose").onclick = () => { store.set("bt_set", S); store.set("bt_kho", kho); $("#dlg").close(); fillMatOptions(); renderAll(); };
+$("#setReset").onclick = () => { Object.assign(S, DEF_SET); kho = JSON.parse(JSON.stringify(DEF_KHO)); ranhList = JSON.parse(JSON.stringify(R.DEFAULT_RANH)); ranhChon = 0; renderSet(); };
+$("#setClose").onclick = () => { store.set("bt_set", S); store.set("bt_kho", kho); store.set("bt_ranh", ranhList); store.set("bt_ranhChon", ranhChon); $("#dlg").close(); fillMatOptions(); renderAll(); };
 fillMatOptions();
 }
 </script>

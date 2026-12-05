@@ -3,3 +3,5 @@ dist/
 tests/out/
 tests/fixtures/
 .claude/
+tests/mau/
+docs/
