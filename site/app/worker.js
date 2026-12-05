@@ -131,6 +131,9 @@ self.onmessage = async (ev) => {
       const f = lastFiles && lastFiles.find(([n]) => n === m.path); if (!f) return;
       const type = /\.tif$/i.test(m.path) ? "image/tiff" : /\.dxf$/i.test(m.path) ? "application/dxf" : "text/plain;charset=utf-8";
       post("file", { name: m.path.split("/").pop(), blob: new Blob([f[1]], { type }) });
+    } else if (m.type === "allFiles") { // gửi cả gói sang thư mục máy xưởng
+      if (!lastFiles) return;
+      post("allFiles", { ma: lastMa, files: lastFiles.map(([n, d]) => ({ path: n, blob: new Blob([d]) })) });
     } else if (m.type === "zipGroup") { // tải cả 1 nhóm máy (.zip)
       if (!lastFiles) return;
       const zip = new self.JSZip(), dir = zip.folder(`${lastMa}_${m.folder}`);

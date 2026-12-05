@@ -38,13 +38,16 @@ header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;
 .st{padding:7px 13px;border-radius:20px;background:rgba(255,255,255,.12);color:#cfe6d6;font-weight:600;font-size:13px;border:0}
 .st.done{background:rgba(255,255,255,.22);color:#fff}.st.on{background:#fff;color:var(--g)}
 .hd-r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.prod{display:flex;gap:2px;background:rgba(255,255,255,.12);border-radius:9px;padding:3px}.prod a{padding:6px 12px;border-radius:7px;color:#cfe6d6;font-weight:600;text-decoration:none;font-size:13px}.prod a.on{background:#fff;color:var(--g)}
+.pill{font-size:12px;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);font-weight:600}
 .hd-r button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:600}
 </style>
 <header>
   <div class="logo">AT</div>
   <h1>Bóc Tách Lớp Biển<small>An Tâm Decor · file cắt + file in từ thiết kế sale</small></h1>
   <nav class="steps"><button class="st on" id="s1">1 · Tải file</button><span>›</span><button class="st" id="s2">2 · Gán nhóm chi tiết</button><span>›</span><button class="st" id="s3">3 · Xuất file</button></nav>
-  <div class="hd-r"><span id="donLbl"></span><button id="openHist">Lịch sử</button><button id="openSet">Cài đặt</button></div>
+  <nav class="prod" aria-label="Sản phẩm"><a class="on" href="./index.html">Biển</a><a href="./cauxe.html">Cầu dắt xe</a></nav>
+  <div class="hd-r"><span id="donLbl"></span><span id="whoPill" class="pill" hidden></span><button id="whoOut" hidden>Đổi thợ</button><button id="openHist">Lịch sử</button><button id="openSet">Cài đặt</button></div>
 </header>
 
 <style>
@@ -200,7 +203,7 @@ pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;backgrou
   <div class="grid">
     <div class="card"><h2>Mô phỏng file cắt (đã xếp phôi)</h2><div class="prog" id="prog3"><div class="bar"><i id="bar3"></i></div><p class="mut" id="msg3"></p></div><div class="err" id="err3"></div><div class="sheets" id="sheets"></div></div>
     <div class="card"><h2>Gói sản xuất</h2>
-      <div id="dlBox"><button class="btn big" id="dl" disabled>Tải tất cả (.zip)</button><p class="mut" id="dlMsg" style="font-size:13px"></p></div>
+      <div id="dlBox"><button class="btn big" id="send" disabled>⚡ Gửi sang máy xưởng</button><button class="btn2 big" id="dl" disabled style="margin-top:8px">Tải tất cả (.zip)</button><p class="mut" id="dlMsg" style="font-size:13px"></p><p class="mut" id="dirInfo" style="font-size:12.5px;margin:0"></p></div>
       <h2 style="margin-top:16px">Phiếu sản xuất (in cho thợ)</h2>
       <div class="psx" id="psx"><p class="mut" style="margin:0;font-size:13px">Xuất xong sẽ có phiếu PNG khổ A4: hình biển đánh số, bảng chi tiết và các bước có ô tích, chỗ ký tên.</p></div>
       <h2 style="margin-top:16px">Tải file theo máy</h2><div id="files"><p class="mut" style="margin:0;font-size:13px">Xuất xong sẽ hiện danh sách file cắt, chia theo máy và vật liệu.</p></div>
@@ -213,7 +216,7 @@ pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;backgrou
   <div class="card">
     <h2>Lịch sử xuất file <span class="mut" id="hcount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
     <div class="hbar"><input id="hq" placeholder="Tìm mã đơn hoặc tên khách" aria-label="Tìm đơn"><div class="seg" id="hseg"><button data-f="all" class="on">Tất cả</button><button data-f="chua">Chờ bóc tách</button><button data-f="xong">Đã bóc tách/thiết kế</button></div></div>
-    <p class="mut" style="margin:0 0 12px;font-size:13px">Lưu trên máy này (trình duyệt này). Đơn mới xuất hiện ở trạng thái <b>Chờ bóc tách</b>; tích “Đã bóc tách/thiết kế” khi xong. Xuất lại cùng mã thì cập nhật ảnh, giữ trạng thái.</p>
+    <p class="mut" style="margin:0 0 12px;font-size:13px"><span id="hWhere">Lưu trên máy này.</span> Đơn mới xuất hiện ở trạng thái <b>Chờ bóc tách</b>; tích “Đã bóc tách/thiết kế” khi xong. Xuất lại cùng mã thì cập nhật ảnh, giữ trạng thái.</p>
     <div class="hgrid" id="hgrid"></div>
   </div>
 </section>
@@ -242,6 +245,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 <script type="module">
 {
 const R = await import("./app/rules.js").catch(() => null);
+const AU = await import("./app/auth.js");
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -270,6 +274,7 @@ worker.onmessage = (ev) => {
   else if (m.type === "built") onBuilt(m);
   else if (m.type === "note") note2(m.msg);
   else if (m.type === "file") saveBlob(m.name, m.blob);
+  else if (m.type === "allFiles") onAllFiles(m);
 };
 
 // ---------- bước 1 ----------
@@ -387,7 +392,7 @@ new ResizeObserver(() => draw()).observe(cv.parentElement);
 // ---------- bước 3 ----------
 $("#go").onclick = () => {
   if (!A) return;
-  go(3); built = null; $("#dl").disabled = true; $("#sheets").innerHTML = ""; $("#files").innerHTML = ""; $("#psx").innerHTML = ""; $("#phieu").textContent = "—"; $("#err3").style.display = "none"; progTarget = 3;
+  go(3); built = null; $("#dl").disabled = true; $("#send").disabled = true; $("#sheets").innerHTML = ""; $("#files").innerHTML = ""; $("#psx").innerHTML = ""; $("#phieu").textContent = "—"; $("#err3").style.display = "none"; progTarget = 3;
   const SB = Object.assign({}, S, { ranhMau: loai === "led" && ranhChon >= 0 ? ranhList[ranhChon] : null });
   worker.postMessage({ type: "build", loai, kho, S: SB, kh: $("#kh").value.trim(), ngay: fmt(new Date().toISOString()), ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll() });
 };
@@ -403,7 +408,7 @@ function onBuilt(m) {
   $("#tp").src = URL.createObjectURL(m.thanhPham);
   $("#phieu").textContent = m.phieu.join("\n");
   renderFiles(m); renderPsx(m); saveHist(m);
-  $("#dl").disabled = false; $("#dlMsg").textContent = `${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
+  $("#dl").disabled = false; $("#send").disabled = false; $("#dlMsg").textContent = `${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
 }
 // Tải file: trang thường (GitHub Pages) dùng <a download>; khi chạy trong artifact claude.ai thì dùng capability "downloads".
 const inClaude = !!(window.claude && window.claude.use);
@@ -473,53 +478,140 @@ function renderPsx(m) {
 }
 const curMa = () => $("#ma").value.trim() || "DON";
 
-// ---------- lịch sử xuất file (IndexedDB) ----------
+// ---------- lịch sử xuất file: IndexedDB trên máy + Firebase dùng chung cả xưởng (khi máy đã kết nối) ----------
+// Firebase: antam/boctach/orders/{khoá} = thông tin đơn + ảnh nhỏ (jpeg); antam/boctach/phieu/{khoá} = phiếu PNG (tải khi mở).
 const DB = { db: null,
   async open() { if (this.db) return this.db; this.db = await new Promise((ok, no) => { const r = indexedDB.open("boc-tach", 1); r.onupgradeneeded = () => r.result.createObjectStore("lichsu", { keyPath: "ma" }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); return this.db; },
   async tx(mode, fn) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction("lichsu", mode), st = t.objectStore("lichsu"); const r = fn(st); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); },
   get(ma) { return this.tx("readonly", (s) => s.get(ma)); }, put(v) { return this.tx("readwrite", (s) => s.put(v)); },
   del(ma) { return this.tx("readwrite", (s) => s.delete(ma)); }, all() { return this.tx("readonly", (s) => s.getAll()); } };
-async function thumbOf(blob, w = 520) {
+const fbKey = (ma) => encodeURIComponent(ma).replace(/\./g, "%2E"); // khoá Firebase không được chứa . # $ [ ] /
+const b2u = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+const u2b = async (url) => (await fetch(url)).blob();
+async function thumbOf(blob, w = 520, q = 0.82) {
   const bm = await createImageBitmap(blob), h = Math.round((bm.height * w) / bm.width), cv = new OffscreenCanvas(w, h);
-  cv.getContext("2d").drawImage(bm, 0, 0, w, h); return cv.convertToBlob({ type: "image/jpeg", quality: 0.82 });
+  cv.getContext("2d").drawImage(bm, 0, 0, w, h); return cv.convertToBlob({ type: "image/jpeg", quality: q });
+}
+const tell = (t) => { note2(t); $("#dlMsg").textContent = t; if ($("#v4").classList.contains("on")) $("#hWhere").textContent = t; };
+let cloud = {}; // khoá -> bản ghi đơn trên Firebase
+const meta = (r) => ({ ma: r.ma, kh: r.kh || "", loai: r.loai, file: r.file || "", kho: r.kho || "", ngay: r.ngay, lan: r.lan || 1, nFile: r.nFile || 0, xong: !!xongOf(r), by: r.by || "", gui: r.gui || "", tao: r.tao || r.ngay });
+async function pullCloud() { if (!AU.connected()) return false; try { cloud = (await AU.fbGet("antam/boctach/orders")) || {}; return true; } catch (e) { console.warn(e); return false; } }
+async function pushCloud(r, { phieu = false } = {}) {
+  if (!AU.connected()) return;
+  try {
+    const k = fbKey(r.ma), rec = { ...meta(r), thumb: r.thumbUrl || (cloud[k] && cloud[k].thumb) || (r.thumb ? await b2u(await thumbOf(r.thumb, 360, 0.75)) : "") };
+    await AU.fbPut("antam/boctach/orders/" + k, rec); cloud[k] = rec;
+    if (phieu && r.phieu) await AU.fbPut("antam/boctach/phieu/" + k, await b2u(r.phieu));
+  } catch (e) { console.warn("Không đồng bộ được lịch sử", e); tell("Chưa đồng bộ được lịch sử lên máy chủ: " + e.message); }
 }
 async function saveHist(m) {
   try {
-    const ma = curMa(), old = await DB.get(ma);
-    await DB.put({ ma, kh: $("#kh").value.trim(), loai, file: fileName, kho: A ? `${(A.PB[2] - A.PB[0]).toFixed(0)} × ${(A.PB[3] - A.PB[1]).toFixed(0)} mm` : "",
+    const ma = curMa(), old = (await DB.get(ma)) || (cloud[fbKey(ma)] ? { ...cloud[fbKey(ma)] } : null), wk = AU.worker();
+    const r = { ma, kh: $("#kh").value.trim(), loai, file: fileName, kho: A ? `${(A.PB[2] - A.PB[0]).toFixed(0)} × ${(A.PB[3] - A.PB[1]).toFixed(0)} mm` : "",
       ngay: new Date().toISOString(), lan: ((old && old.lan) || 0) + 1, thumb: await thumbOf(m.thanhPham), phieu: m.phieuPng,
-      nFile: m.sheets.length + m.prints.length * 2, xong: !!(old && xongOf(old)), tao: (old && old.tao) || new Date().toISOString() });
+      nFile: m.sheets.length + m.prints.length * 2, xong: !!(old && xongOf(old)), by: wk ? wk.name : "", gui: (old && old.gui) || "", tao: (old && old.tao) || new Date().toISOString() };
+    await DB.put(r);
+    r.thumbUrl = await b2u(await thumbOf(m.thanhPham, 360, 0.75)); await pushCloud(r, { phieu: true });
   } catch (err) { console.warn("Không lưu được lịch sử", err); }
 }
 let hFilter = "all";
 const xongOf = (r) => (r.xong !== undefined ? r.xong : !!(r.daTK && r.daBT)); // bản cũ có 2 ô tích
 const LOAI_TEN = Object.fromEntries(LOAI.map(([k, t]) => [k, t]));
 const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString("vi-VN") + " " + d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }); };
+async function histList() { // gộp máy này + Firebase, theo mã đơn; trạng thái lấy bản mới hơn
+  let loc = []; try { loc = await DB.all(); } catch {}
+  const by = new Map(loc.map((r) => [r.ma, { ...r, local: true }]));
+  for (const c of Object.values(cloud)) { if (!c || !c.ma) continue; const l = by.get(c.ma);
+    if (!l) by.set(c.ma, { ...c, cloud: true }); else by.set(c.ma, { ...l, ...(c.ngay >= l.ngay ? meta(c) : {}), xong: (c.tt || c.ngay) >= (l.tt || l.ngay) ? !!c.xong : xongOf(l), gui: c.gui || l.gui, thumbUrl: c.thumb, cloud: true }); }
+  return [...by.values()].sort((a, b) => (b.ngay || "").localeCompare(a.ngay || ""));
+}
 async function renderHist() {
-  let list = []; try { list = await DB.all(); } catch {}
-  list.sort((a, b) => b.ngay.localeCompare(a.ngay));
+  const list = await histList();
+  $("#hWhere").textContent = AU.connected() ? "Dùng chung cả xưởng (máy đã kết nối)." : "Máy chưa kết nối – chỉ lưu trên máy này.";
   const q = $("#hq").value.trim().toLowerCase(), xong = xongOf;
   const shown = list.filter((r) => (!q || (r.ma + " " + (r.kh || "")).toLowerCase().includes(q)) && (hFilter === "all" || (hFilter === "xong" ? xong(r) : !xong(r))));
   $("#hcount").textContent = `· ${list.length} đơn · ${list.filter((r) => !xong(r)).length} chờ bóc tách · ${list.filter(xong).length} đã bóc tách/thiết kế`;
   if (!shown.length) { $("#hgrid").innerHTML = `<div class="empty">${list.length ? "Không có đơn nào khớp." : "Chưa có đơn nào. Xuất file ở bước 3 thì đơn sẽ hiện ở đây."}</div>`; return; }
   $("#hgrid").innerHTML = shown.map((r) => `<div class="hc${xong(r) ? " xong" : ""}" data-ma="${esc(r.ma)}">
     <div class="th" data-act="xem" title="Xem phiếu sản xuất"><img alt="Biển ${esc(r.ma)}" data-thumb="${esc(r.ma)}"></div>
-    <div class="bd"><div><span class="tag${xong(r) ? " ok" : ""}">${xong(r) ? "Đã bóc tách/thiết kế" : "Chờ bóc tách"}</span></div><b>${esc(r.ma)}</b>
-      <small>${esc(r.kh || "Chưa ghi tên khách")} · ${esc(LOAI_TEN[r.loai] || r.loai)} · ${esc(r.kho)}<br>Xuất ${fmt(r.ngay)}${r.lan > 1 ? ` · ${r.lan} lần` : ""} · ${r.nFile} file</small>
+    <div class="bd"><div><span class="tag${xong(r) ? " ok" : ""}">${xong(r) ? "Đã bóc tách/thiết kế" : "Chờ bóc tách"}</span>${r.gui ? ` <span class="tag ok" title="${esc(fmt(r.gui))}">Đã gửi máy</span>` : ""}</div><b>${esc(r.ma)}</b>
+      <small>${esc(r.kh || "Chưa ghi tên khách")} · ${esc(LOAI_TEN[r.loai] || r.loai)} · ${esc(r.kho)}<br>Xuất ${fmt(r.ngay)}${r.lan > 1 ? ` · ${r.lan} lần` : ""} · ${r.nFile} file${r.by ? ` · ${esc(r.by)}` : ""}</small>
       <div class="ck"><label><input type="checkbox" data-ck="xong"${xong(r) ? " checked" : ""}>Đã bóc tách/thiết kế</label></div></div>
     <div class="ft"><button class="dl1" data-act="xem">Phiếu PNG</button><button class="dl1" data-act="in">In phiếu</button><button class="btn2" data-act="xoa" style="margin-left:auto;min-height:32px;padding:4px 10px;font-size:12px">Xoá</button></div></div>`).join("");
-  for (const r of shown) { const i = document.querySelector(`img[data-thumb="${CSS.escape(r.ma)}"]`); if (i) i.src = URL.createObjectURL(r.thumb); }
+  for (const r of shown) { const i = document.querySelector(`img[data-thumb="${CSS.escape(r.ma)}"]`); if (i) i.src = r.thumb ? URL.createObjectURL(r.thumb) : r.thumbUrl || ""; }
 }
+async function phieuOf(ma) { const r = await DB.get(ma); if (r && r.phieu) return r.phieu; if (!AU.connected()) return null; const u = await AU.fbGet("antam/boctach/phieu/" + fbKey(ma)).catch(() => null); return u ? u2b(u) : null; }
 $("#hq").oninput = renderHist;
 $("#hseg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; hFilter = b.dataset.f; for (const x of $("#hseg").children) x.classList.toggle("on", x === b); renderHist(); };
-$("#hgrid").onchange = async (e) => { const k = e.target.dataset.ck; if (!k) return; const ma = e.target.closest(".hc").dataset.ma, r = await DB.get(ma); if (!r) return; r[k] = e.target.checked; delete r.daTK; delete r.daBT; await DB.put(r); renderHist(); };
-$("#hgrid").onclick = async (e) => {
-  const b = e.target.closest("[data-act]"); if (!b) return; const ma = b.closest(".hc").dataset.ma, r = await DB.get(ma); if (!r) return;
-  if (b.dataset.act === "xem") showZoom(r.phieu, "Phiếu sản xuất · " + r.ma, `${r.ma}_PHIEU-SAN-XUAT.png`);
-  else if (b.dataset.act === "in") printPng(r.phieu, `${r.ma}_PHIEU-SAN-XUAT.png`);
-  else if (b.dataset.act === "xoa" && confirm(`Xoá đơn ${r.ma} khỏi lịch sử? (không xoá được file đã tải về)`)) { await DB.del(ma); renderHist(); }
+$("#hgrid").onchange = async (e) => {
+  const k = e.target.dataset.ck; if (!k) return; const ma = e.target.closest(".hc").dataset.ma, v = e.target.checked, tt = new Date().toISOString();
+  const r = await DB.get(ma); if (r) { r.xong = v; r.tt = tt; delete r.daTK; delete r.daBT; await DB.put(r); }
+  const c = cloud[fbKey(ma)]; if (c && AU.connected()) { c.xong = v; c.tt = tt; await AU.fbPatch("antam/boctach/orders/" + fbKey(ma), { xong: v, tt }).catch((er) => tell(er.message)); }
+  renderHist();
 };
-$("#openHist").onclick = () => { go(4); renderHist(); };
+$("#hgrid").onclick = async (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return; const ma = b.closest(".hc").dataset.ma;
+  if (b.dataset.act === "xoa") {
+    if (!confirm(`Xoá đơn ${ma} khỏi lịch sử${AU.connected() ? " của cả xưởng" : ""}? (không xoá được file đã tải về)`)) return;
+    await DB.del(ma); if (AU.connected() && cloud[fbKey(ma)]) { await AU.fbDel("antam/boctach/orders/" + fbKey(ma)).catch(() => {}); await AU.fbDel("antam/boctach/phieu/" + fbKey(ma)).catch(() => {}); delete cloud[fbKey(ma)]; }
+    return renderHist();
+  }
+  const p = await phieuOf(ma); if (!p) return tell("Không tìm thấy phiếu của đơn này.");
+  if (b.dataset.act === "xem") showZoom(p, "Phiếu sản xuất · " + ma, `${ma}_PHIEU-SAN-XUAT.png`);
+  else if (b.dataset.act === "in") printPng(p, `${ma}_PHIEU-SAN-XUAT.png`);
+};
+$("#openHist").onclick = async () => { go(4); await renderHist(); if (await pullCloud()) renderHist(); };
+
+// ---------- gửi sang máy xưởng: ghi thẳng vào thư mục (Chrome/Edge), như app cầu xe ----------
+// Mỗi lần gửi = 1 thư mục "giờ-phút-giây_ngày-tháng-năm_MÃ" chứa 01_LASER_MICA/… 04_IN_UV/…, phiếu PNG, phiếu txt.
+let dirHandle = null;
+const kv = { async db() { return new Promise((ok, no) => { const r = indexedDB.open("boc-tach-kv", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
+  async get(k) { try { const db = await this.db(); return await new Promise((ok) => { const t = db.transaction("kv").objectStore("kv").get(k); t.onsuccess = () => ok(t.result); t.onerror = () => ok(null); }); } catch { return null; } },
+  async set(k, v) { try { const db = await this.db(); await new Promise((ok) => { const t = db.transaction("kv", "readwrite").objectStore("kv").put(v, k); t.onsuccess = ok; t.onerror = ok; }); } catch {} } };
+function dirUI() {
+  const el = $("#dirInfo"); el.innerHTML = "";
+  if (!window.showDirectoryPicker) { el.textContent = "Trình duyệt này không ghi thẳng thư mục được – dùng Chrome/Edge. Tạm thời “Gửi” sẽ tải gói .zip."; return; }
+  el.append(dirHandle ? `Gửi vào thư mục “${dirHandle.name}” (mỗi lần gửi 1 thư mục con theo giờ + mã đơn). ` : "Lần gửi đầu Chrome hỏi chọn thư mục – chọn 1 lần (vd Desktop\\SapXepPhoi\\Bien, không chọn Desktop hay ổ C). ");
+  const a = document.createElement("a"); a.href = "#"; a.textContent = dirHandle ? "Đổi thư mục" : "Chọn trước"; a.onclick = (e) => { e.preventDefault(); pickDir(); }; el.append(a);
+}
+async function pickDir() {
+  try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite", id: "boctach", startIn: dirHandle || "desktop" }); await kv.set("dir", dirHandle); dirUI(); return true; }
+  catch (e) { tell(e.name === "AbortError" ? "Chưa chọn thư mục. Mở vào thư mục con (vd Desktop\\SapXepPhoi\\Bien) rồi bấm “Chọn thư mục”." : "Không chọn được thư mục: " + e.message); return false; }
+}
+async function dirReady() { if (!dirHandle) return false; try { let p = await dirHandle.queryPermission({ mode: "readwrite" }); if (p !== "granted") p = await dirHandle.requestPermission({ mode: "readwrite" }); return p === "granted"; } catch { return false; } }
+kv.get("dir").then((h) => { if (h) dirHandle = h; dirUI(); });
+const stamp = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}_${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()}`; };
+let sending = false;
+$("#send").onclick = async () => {
+  if (!built || sending) return;
+  if (!window.showDirectoryPicker) return $("#dl").click();
+  if (!dirHandle || !(await dirReady())) { if (!(await pickDir()) || !(await dirReady())) return; }
+  sending = true; $("#send").disabled = true; $("#dlMsg").textContent = "Đang chuẩn bị file…"; worker.postMessage({ type: "allFiles" });
+};
+async function onAllFiles(m) {
+  try {
+    const folder = `${stamp()}_${m.ma}`, root = await dirHandle.getDirectoryHandle(folder, { create: true });
+    const files = [...m.files, { path: `${m.ma}_PHIEU-SAN-XUAT.png`, blob: built.phieuPng }];
+    for (const f of files) {
+      const parts = f.path.split("/"); let d = root;
+      for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+      const w = await (await d.getFileHandle(parts.at(-1), { create: true })).createWritable(); await w.write(f.blob); await w.close();
+    }
+    const t = new Date().toISOString(), wk = AU.worker();
+    $("#dlMsg").textContent = `Đã gửi ${files.length} file vào ${dirHandle.name}\\${folder}.`;
+    const r = await DB.get(m.ma); if (r) { r.gui = t; await DB.put(r); }
+    if (AU.connected()) { const k = fbKey(m.ma); if (cloud[k]) { cloud[k].gui = t; await AU.fbPatch("antam/boctach/orders/" + k, { gui: t }).catch(() => {}); }
+      await AU.fbPut("antam/boctach/exports/" + t.replace(/[:.]/g, "-"), { t, ma: m.ma, folder, files: files.length, by: wk ? wk.name : "" }).catch(() => {}); }
+  } catch (e) { $("#dlMsg").textContent = "Không gửi được: " + (e.message || e); }
+  sending = false; $("#send").disabled = false;
+}
+
+// ---------- đăng nhập thợ (dùng chung với app cầu xe) ----------
+AU.initGate({ title: "Bóc Tách Lớp Biển", onState: ({ connected, who }) => {
+  $("#whoPill").hidden = !who; $("#whoPill").textContent = who ? "Thợ: " + who.name : ""; $("#whoOut").hidden = !connected;
+  if (connected) pullCloud();
+} });
+$("#whoOut").onclick = () => AU.logoutWorker();
 
 // ---------- điều hướng ----------
 function go(n) { $("#v4").classList.toggle("on", n === 4); $("#openHist").style.background = n === 4 ? "#fff" : ""; $("#openHist").style.color = n === 4 ? "var(--g)" : ""; for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", n < 4 && i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }

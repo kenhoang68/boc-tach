@@ -4,6 +4,7 @@ export default defineConfig({
   root: "site",
   base: "./",
   publicDir: false,
-  build: { outDir: "../dist", emptyOutDir: true, target: "esnext", assetsInlineLimit: 0, chunkSizeWarningLimit: 4000 },
+  build: { outDir: "../dist", emptyOutDir: true, target: "esnext", assetsInlineLimit: 0, chunkSizeWarningLimit: 4000,
+    rollupOptions: { input: { main: "site/index.html", cauxe: "site/cauxe.html" } } }, // 2 sản phẩm: biển + cầu dắt xe
   worker: { format: "es" },
 });
