@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as TD from "../site/app/tiendo.js";
+
+const H = 36e5, now = Date.parse("2026-12-05T10:00:00Z");
+const don = (id, x = {}) => ({ id, pancakeId: id.slice(1), team: "bsn", cat: "bsn", statusName: "Đã xác nhận", status: "cho", createdAt: new Date(now - 2 * H).toISOString(), customer: "K" + id, ...x });
+const at = (h) => ({ at: new Date(now - h * H).toISOString(), by: "Thợ A" });
+
+test("đơn biển đã xác nhận vào Chờ bóc tách; đơn Mới, huỷ, cầu xe, phụ kiện thì không", () => {
+  const ds = TD.dsDon([don("o1"), don("o2", { statusName: "Mới" }), don("o3", { statusName: "Đã huỷ", status: "huy" }), don("o4", { team: "cauxe", cat: "tiered" }), don("o5", { cat: "phukien" })], {}, now);
+  assert.deepEqual(ds.map((r) => r.k), ["o1"]);
+  assert.equal(ds[0].b, 1); assert.equal(ds[0].ma, "1");
+});
+
+test("bước hiện tại = bước lớn nhất đã ghi; đơn đã bóc tách vẫn hiện khi POS chưa gửi hàng", () => {
+  const ds = TD.dsDon([don("o1"), don("o2", { statusName: "Chờ chuyển hàng" })], { o1: { s2: at(1), s3: at(0.5) }, o2: { s2: at(3), s3: at(2), s4: at(1) } }, now);
+  assert.equal(ds.find((r) => r.k === "o1").b, 3);
+  assert.equal(ds.find((r) => r.k === "o2").b, 4);
+  const gui = TD.dsDon([don("o2", { statusName: "Đã gửi hàng", status: "dang" })], { o2: { s4: at(1) } }, now);
+  assert.equal(gui.length, 0, "POS đã gửi hàng thì thôi theo dõi");
+});
+
+test("cảnh báo: quá 24h chưa bóc tách xong = trễ đỏ; đứng 1 bước quá 48h = vàng; trễ lên đầu", () => {
+  const ds = TD.dsDon([don("o1"), don("o2", { createdAt: new Date(now - 30 * H).toISOString() }), don("o3")], { o3: { s3: at(50) }, o1: { s2: at(1) } }, now);
+  assert.deepEqual(ds.map((r) => [r.k, r.tre]), [["o2", "bt"], ["o3", "dung"], ["o1", ""]]);
+});
+
+test("xong quá 3 ngày thì ẩn", () => {
+  assert.equal(TD.dsDon([don("o1")], { o1: { s6: at(80) } }, now).length, 0);
+  assert.equal(TD.dsDon([don("o1")], { o1: { s6: at(10) } }, now)[0].b, 6);
+});
+
+test("ghi tiến độ: PATCH vào antam/boctach/tiendo, không đụng antam/db", async () => {
+  const calls = [];
+  const AU = { worker: () => ({ name: "Thợ A" }), fbPatch: async (p, d) => calls.push([p, d]) };
+  await TD.danhDau(AU, "o1", 3, { ma: "1" });
+  assert.equal(calls[0][0], "antam/boctach/tiendo/o1");
+  assert.equal(calls[0][1].s3.by, "Thợ A"); assert.equal(calls[0][1].ma, "1");
+});

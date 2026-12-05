@@ -1,0 +1,52 @@
+// Tiến độ đơn biển: lấy đơn thật từ app Quản lý (Firebase antam/db/orders, kéo từ Pancake POS)
+// và ghi tiến độ 6 bước vào nhánh RIÊNG antam/boctach/tiendo/{khoá đơn} — không sửa dữ liệu đơn của app Quản lý.
+// tiendo/{k} = { ma, s2:{at,by}, s3:{…}, … s6:{…} } · bước hiện tại = bước lớn nhất đã có (bước 1 = đơn đã xác nhận trên POS).
+export const BUOC = ["Chờ bóc tách", "Đang bóc tách", "Đã bóc tách/thiết kế", "Đã gửi máy xưởng", "Đang sản xuất", "Xong – đã KCS"];
+export const TRE_BT = 24;   // giờ từ lúc tạo đơn trên POS phải xong bóc tách (mô tả công việc NV Thiết kế)
+export const TRE_DUNG = 48; // giờ đứng yên ở cùng 1 bước (③–⑤) thì cảnh báo
+
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+// "Đã xác nhận" trên POS (đơn "Mới" chỉ có SĐT thì chưa lấy)
+export const xacNhan = (o) => { const n = norm(o.statusName); return n ? /xac nhan/.test(n) : +o.pcStatus === 1; };
+const huy = (o) => o.status === "huy" || o.status === "hoan" || /(da huy|huy don|don huy|cancel|dang hoan|da hoan|hoan hang|tra hang|khong thanh cong)/.test(norm(o.statusName)); // giống app Quản lý
+const giaoXong = (o) => o.status === "done" || o.status === "dathutien" || o.status === "dang";
+export const laBien = (o) => !!o && (o.team ? o.team === "bsn" : o.cat !== "tiered") && o.cat !== "phukien" && !o.install;
+export const keyOf = (o) => String(o.id || o.pancakeId || "").replace(/[.#$[\]/]/g, "_");
+export const buocOf = (t) => { let b = 1; for (let i = 2; i <= 6; i++) if (t && t["s" + i]) b = i; return b; };
+export const maOf = (o) => String(o.pancakeId || o.id || "DON").replace(/[\\/:*?"<>|\s]+/g, "-");
+
+// gộp đơn + tiến độ → danh sách hiển thị, trễ lên đầu
+export function dsDon(orders, td, now = Date.now()) {
+  const out = [];
+  for (const o of orders) {
+    if (!laBien(o)) continue;
+    const k = keyOf(o); if (!k) continue;
+    const t = td[k] || {}, b = buocOf(t);
+    if (huy(o)) continue;
+    if (b === 1 && !xacNhan(o)) continue;           // chưa xác nhận / đã qua bước sản xuất mà chưa từng bóc tách
+    const tao = Date.parse(o.createdAt || o.date) || now;
+    const moc = b > 1 ? Date.parse(t["s" + b].at) || now : tao;
+    if (b === 6 && now - moc > 3 * 864e5) continue;  // xong quá 3 ngày thì thôi hiện
+    if (b < 6 && giaoXong(o)) continue;              // POS đã gửi/giao hàng: coi như xong, không theo dõi nữa
+    const gioTao = (now - tao) / 36e5, gioDung = (now - moc) / 36e5;
+    const tre = b < 3 && gioTao > TRE_BT ? "bt" : b >= 3 && b < 6 && gioDung > TRE_DUNG ? "dung" : "";
+    out.push({ o, k, t, b, tao, moc, gioTao, gioDung, tre, ma: t.ma || maOf(o) });
+  }
+  return out.sort((a, b) => (!!b.tre - !!a.tre) || (a.b === 6) - (b.b === 6) || a.b - b.b || a.tao - b.tao);
+}
+
+// ---------- Firebase (qua auth.js) ----------
+export async function taiDon(AU) {
+  const tu = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+  let v;
+  try { v = await AU.fbGet("antam/db/orders", `orderBy=%22date%22&startAt=%22${tu}%22`); } // cần .indexOn date
+  catch { v = await AU.fbGet("antam/db/orders", "orderBy=%22$key%22&limitToLast=800"); }
+  return (Array.isArray(v) ? v : Object.values(v || {})).filter(laBien);
+}
+export const taiTienDo = async (AU) => (await AU.fbGet("antam/boctach/tiendo")) || {};
+export async function danhDau(AU, k, i, extra = {}) {
+  const wk = AU.worker(), v = { at: new Date().toISOString(), by: wk ? wk.name : "" };
+  await AU.fbPatch("antam/boctach/tiendo/" + k, { ["s" + i]: v, ...extra });
+  return v;
+}
+export const lui = (AU, k, i) => AU.fbDel(`antam/boctach/tiendo/${k}/s${i}`);

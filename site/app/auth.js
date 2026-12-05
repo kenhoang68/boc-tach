@@ -35,7 +35,7 @@ export async function token() {
 export const connected = () => !!auth;
 export const worker = () => who;
 // path tính từ gốc "antam/..." trên Realtime Database
-export async function fbGet(path) { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); const r = await fetch(`${FB_DB}/${path}.json?auth=${t}`); if (!r.ok) throw new Error("Firebase từ chối đọc (" + r.status + ")"); return r.json(); }
+export async function fbGet(path, qs = "") { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); const r = await fetch(`${FB_DB}/${path}.json?auth=${t}${qs ? "&" + qs : ""}`); if (!r.ok) throw new Error("Firebase từ chối đọc (" + r.status + ")"); return r.json(); }
 export async function fbPut(path, data) { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); const r = await fetch(`${FB_DB}/${path}.json?auth=${t}`, { method: "PUT", body: JSON.stringify(data) }); if (!r.ok) throw new Error("Firebase từ chối ghi (" + r.status + ") – kiểm tra Rules nhánh antam"); }
 export async function fbPatch(path, data) { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); const r = await fetch(`${FB_DB}/${path}.json?auth=${t}`, { method: "PATCH", body: JSON.stringify(data) }); if (!r.ok) throw new Error("Firebase từ chối ghi (" + r.status + ")"); }
 export async function fbDel(path) { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); const r = await fetch(`${FB_DB}/${path}.json?auth=${t}`, { method: "DELETE" }); if (!r.ok) throw new Error("Firebase từ chối xoá (" + r.status + ")"); }

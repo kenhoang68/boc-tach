@@ -39,6 +39,7 @@ header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;
 .st.done{background:rgba(255,255,255,.22);color:#fff}.st.on{background:#fff;color:var(--g)}
 .hd-r{margin-left:auto;display:flex;gap:8px;align-items:center}
 .prod{display:flex;gap:2px;background:rgba(255,255,255,.12);border-radius:9px;padding:3px}.prod a{padding:6px 12px;border-radius:7px;color:#cfe6d6;font-weight:600;text-decoration:none;font-size:13px}.prod a.on{background:#fff;color:var(--g)}
+.bdg{background:var(--o);color:#fff;border-radius:20px;padding:0 7px;font-size:12px;margin-left:2px}.bdg.red{background:#d62828}
 .pill{font-size:12px;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);font-weight:600}
 .hd-r button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:600}
 </style>
@@ -47,7 +48,7 @@ header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;
   <h1>Bóc Tách Lớp Biển<small>An Tâm Decor · file cắt + file in từ thiết kế sale</small></h1>
   <nav class="steps"><button class="st on" id="s1">1 · Tải file</button><span>›</span><button class="st" id="s2">2 · Gán nhóm chi tiết</button><span>›</span><button class="st" id="s3">3 · Xuất file</button></nav>
   <nav class="prod" aria-label="Sản phẩm"><a class="on" href="./index.html">Biển</a><a href="./cauxe.html">Cầu dắt xe</a></nav>
-  <div class="hd-r"><span id="donLbl"></span><span id="whoPill" class="pill" hidden></span><button id="whoOut" hidden>Đổi thợ</button><button id="openHist">Lịch sử</button><button id="openSet">Cài đặt</button></div>
+  <div class="hd-r"><span id="donLbl"></span><span id="whoPill" class="pill" hidden></span><button id="whoOut" hidden>Đổi thợ</button><button id="openDon">Đơn hàng <b id="donBadge" class="bdg" hidden></b></button><button id="openHist">Lịch sử</button><button id="openSet">Cài đặt</button></div>
 </header>
 
 <style>
@@ -218,6 +219,36 @@ pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;backgrou
     <div class="hbar"><input id="hq" placeholder="Tìm mã đơn hoặc tên khách" aria-label="Tìm đơn"><div class="seg" id="hseg"><button data-f="all" class="on">Tất cả</button><button data-f="chua">Chờ bóc tách</button><button data-f="xong">Đã bóc tách/thiết kế</button></div></div>
     <p class="mut" style="margin:0 0 12px;font-size:13px"><span id="hWhere">Lưu trên máy này.</span> Đơn mới xuất hiện ở trạng thái <b>Chờ bóc tách</b>; tích “Đã bóc tách/thiết kế” khi xong. Xuất lại cùng mã thì cập nhật ảnh, giữ trạng thái.</p>
     <div class="hgrid" id="hgrid"></div>
+  </div>
+</section>
+<style>
+#v5 .hbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+#v5 .hbar input{flex:1;min-width:200px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:var(--soft);font-size:15px}
+.dl{display:grid;gap:10px}
+.dc{border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px;display:grid;gap:10px}
+.dc.b1,.dc.b2{border-left-color:var(--o)}.dc.b3,.dc.b4,.dc.b5{border-left-color:#3b82f6}.dc.b6{border-left-color:var(--g);opacity:.8}
+.dc.tre{border-left-color:#d62828;background:light-dark(#fff6f6,#2a1515)}
+.dc .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.dc .top b{font-size:16px}.dc .top small{color:var(--mut);font-size:12.5px}
+.dc .tr{font-size:12px;font-weight:700;border-radius:20px;padding:2px 9px;background:#d62828;color:#fff}
+.dc .tr.dung{background:#f59e0b}
+.sp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+.sp div{position:relative;text-align:center;font-size:11.5px;line-height:1.3;color:var(--mut);padding-top:26px}
+.sp div::before{content:attr(data-n);position:absolute;top:0;left:50%;transform:translateX(-50%);width:22px;height:22px;border-radius:50%;background:var(--soft);border:2px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:11px;color:var(--mut);z-index:1}
+.sp div::after{content:"";position:absolute;top:10px;left:-50%;width:100%;height:3px;background:var(--line)}
+.sp div:first-child::after{display:none}
+.sp div.ok{color:var(--ink)}.sp div.ok::before{background:var(--g);border-color:var(--g);color:#fff;content:"✓"}.sp div.ok::after{background:var(--g)}
+.sp div.cur{color:var(--ink);font-weight:700}.sp div.cur::before{background:var(--o);border-color:var(--o);color:#fff}.sp div.cur::after{background:var(--g)}
+.sp div small{display:block;color:var(--mut);font-weight:400;font-size:10.5px}
+.dc .ac{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.dc .ac .btn{min-height:38px;padding:7px 14px}
+.dc .ac a{font-size:12.5px;color:var(--mut);margin-left:auto}
+@media(max-width:700px){.sp div{font-size:10px}.sp div small{display:none}}
+</style>
+<section class="view" id="v5">
+  <div class="card">
+    <h2>Đơn hàng từ POS <span class="mut" id="dcount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
+    <div class="hbar"><input id="dq" placeholder="Tìm mã đơn, tên khách, SĐT, sale" aria-label="Tìm đơn"><div class="seg" id="dseg"><button data-f="all" class="on">Đang làm</button><button data-f="cho">Chờ bóc tách</button><button data-f="sx">Đang sản xuất</button><button data-f="tre">Trễ</button><button data-f="xong">Xong</button></div><button class="btn2" id="dReload">↻ Tải lại</button></div>
+    <p class="mut" style="margin:0 0 12px;font-size:13px"><span id="dWhere"></span> Đơn biển đã <b>xác nhận</b> trên POS tự vào “Chờ bóc tách”. Đỏ = quá 24h chưa bóc tách xong; vàng = đứng 1 bước quá 48h. Tự cập nhật mỗi phút.</p>
+    <div class="dl" id="dlist"></div>
   </div>
 </section>
 </main>
@@ -512,6 +543,7 @@ async function saveHist(m) {
       nFile: m.sheets.length + m.prints.length * 2, xong: !!(old && xongOf(old)), by: wk ? wk.name : "", gui: (old && old.gui) || "", tao: (old && old.tao) || new Date().toISOString() };
     await DB.put(r);
     r.thumbUrl = await b2u(await thumbOf(m.thanhPham, 360, 0.75)); await pushCloud(r, { phieu: true });
+    await markByMa(ma, 3);
   } catch (err) { console.warn("Không lưu được lịch sử", err); }
 }
 let hFilter = "all";
@@ -601,20 +633,86 @@ async function onAllFiles(m) {
     $("#dlMsg").textContent = `Đã gửi ${files.length} file vào ${dirHandle.name}\\${folder}.`;
     const r = await DB.get(m.ma); if (r) { r.gui = t; await DB.put(r); }
     if (AU.connected()) { const k = fbKey(m.ma); if (cloud[k]) { cloud[k].gui = t; await AU.fbPatch("antam/boctach/orders/" + k, { gui: t }).catch(() => {}); }
+      await markByMa(m.ma, 4);
       await AU.fbPut("antam/boctach/exports/" + t.replace(/[:.]/g, "-"), { t, ma: m.ma, folder, files: files.length, by: wk ? wk.name : "" }).catch(() => {}); }
   } catch (e) { $("#dlMsg").textContent = "Không gửi được: " + (e.message || e); }
   sending = false; $("#send").disabled = false;
 }
 
+// ---------- đơn hàng thật từ app Quản lý (POS) + tiến độ 6 bước ----------
+const TD = await import("./app/tiendo.js");
+let donOrders = [], donTd = {}, donF = "all", curDon = null, donLoaded = false;
+const ngan = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + " " + d.getDate() + "/" + (d.getMonth() + 1); };
+const gioTxt = (h) => (h < 1 ? Math.max(1, Math.round(h * 60)) + " phút" : h < 48 ? Math.round(h) + " giờ" : Math.round(h / 24) + " ngày");
+async function loadDon() {
+  if (!AU.connected()) return false;
+  try { [donOrders, donTd] = await Promise.all([TD.taiDon(AU), TD.taiTienDo(AU)]); donLoaded = true; $("#dWhere").textContent = `Cập nhật lúc ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.`; }
+  catch (e) { $("#dWhere").textContent = "Không tải được đơn từ app Quản lý: " + e.message + "."; return false; }
+  donBadge(); return true;
+}
+function donBadge() {
+  const ds = TD.dsDon(donOrders, donTd), cho = ds.filter((r) => r.b <= 2).length, tre = ds.filter((r) => r.tre).length, el = $("#donBadge");
+  el.hidden = !cho && !tre; el.textContent = tre ? `${cho} · ${tre} trễ` : cho; el.classList.toggle("red", !!tre);
+}
+function renderDon() {
+  if (!AU.connected()) { $("#dcount").textContent = ""; $("#dlist").innerHTML = `<div class="empty">Máy chưa kết nối nên chưa lấy được đơn từ app Quản lý. Bấm “Đổi thợ” → quản lý kết nối máy.</div>`; return; }
+  if (!donLoaded) { $("#dlist").innerHTML = `<div class="empty">Đang tải đơn…</div>`; return; }
+  const all = TD.dsDon(donOrders, donTd), q = $("#dq").value.trim().toLowerCase();
+  const fl = { all: (r) => r.b < 6, cho: (r) => r.b <= 2, sx: (r) => r.b >= 3 && r.b < 6, tre: (r) => !!r.tre, xong: (r) => r.b === 6 }[donF];
+  const shown = all.filter((r) => fl(r) && (!q || [r.ma, r.o.customer, r.o.phone, r.o.sellerName, r.o.product].join(" ").toLowerCase().includes(q)));
+  $("#dcount").textContent = `· ${all.filter((r) => r.b <= 2).length} chờ bóc tách · ${all.filter((r) => r.b >= 3 && r.b < 6).length} đang sản xuất · ${all.filter((r) => r.tre).length} trễ`;
+  if (!shown.length) { $("#dlist").innerHTML = `<div class="empty">${all.length ? "Không có đơn nào khớp." : "Chưa có đơn biển nào đã xác nhận trên POS."}</div>`; return; }
+  $("#dlist").innerHTML = shown.map((r) => {
+    const o = r.o, sp = TD.BUOC.map((t, i) => { const n = i + 1, s = n === 1 ? { at: o.createdAt || o.date } : r.t["s" + n];
+      return `<div class="${n < r.b || (n === 6 && r.b === 6) ? "ok" : n === r.b ? "cur" : ""}" data-n="${n}">${t}${s && n <= r.b ? `<small>${s.at ? esc(ngan(s.at)) : ""}${s.by ? "<br>" + esc(s.by) : ""}</small>` : ""}</div>`; }).join("");
+    const tre = r.tre === "bt" ? `<span class="tr">Trễ: tạo đơn ${gioTxt(r.gioTao)} chưa bóc tách xong</span>` : r.tre === "dung" ? `<span class="tr dung">Đứng ở “${TD.BUOC[r.b - 1]}” ${gioTxt(r.gioDung)}</span>` : "";
+    const nut = r.b <= 2 ? `<button class="btn" data-act="boc">${r.b === 2 ? "Tiếp tục bóc tách" : "Bóc tách đơn này"}</button>`
+      : r.b <= 4 ? `<button class="btn" data-act="s5">▶ Bắt đầu sản xuất</button>` : r.b === 5 ? `<button class="btn" data-act="s6">✓ Xong – đã KCS</button>` : "";
+    const items = Array.isArray(o.items) && o.items.length ? o.items.map((x) => `${x.name || x.product || ""}${x.qty > 1 ? " ×" + x.qty : ""}`).join(", ") : o.product || "";
+    return `<div class="dc b${r.b}${r.tre === "bt" ? " tre" : ""}" data-k="${esc(r.k)}">
+      <div class="top"><b>#${esc(r.ma)}</b><span>${esc(o.customer || "Khách")}${o.phone ? " · " + esc(o.phone) : ""}</span>${tre}</div>
+      <small class="mut">${esc(items)}${o.sellerName ? " · Sale: " + esc(o.sellerName) : ""} · Tạo ${esc(fmt(o.createdAt || o.date))}${o.statusName ? " · POS: " + esc(o.statusName) : ""}</small>
+      <div class="sp">${sp}</div>
+      <div class="ac">${nut}${r.b > 1 ? `<a href="#" data-act="lui">↺ Lùi về “${TD.BUOC[r.b - 2]}”</a>` : ""}</div></div>`;
+  }).join("");
+}
+async function markDon(k, i, extra) {
+  try { const v = await TD.danhDau(AU, k, i, extra); donTd[k] = { ...(donTd[k] || {}), ...extra, ["s" + i]: v }; donBadge(); return true; }
+  catch (e) { tell("Chưa ghi được tiến độ đơn: " + e.message); return false; }
+}
+const donKeyOfMa = (ma) => (curDon && curDon.ma === ma ? curDon.k : Object.keys(donTd).find((k) => donTd[k] && donTd[k].ma === ma));
+async function markByMa(ma, i) { const k = donKeyOfMa(ma); if (k && TD.buocOf(donTd[k]) < i) await markDon(k, i, { ma }); }
+$("#dlist").onclick = async (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return; e.preventDefault();
+  const k = b.closest(".dc").dataset.k, r = TD.dsDon(donOrders, donTd).find((x) => x.k === k); if (!r) return;
+  const a = b.dataset.act;
+  if (a === "boc") {
+    curDon = { k, ma: r.ma }; $("#ma").value = r.ma; $("#kh").value = r.o.customer || "";
+    if (r.b < 2) await markDon(k, 2, { ma: r.ma });
+    go(1); tell(`Đang bóc tách đơn #${r.ma} – ${r.o.customer || ""}. Thả file thiết kế vào.`); return;
+  }
+  if (a === "lui") {
+    if (!confirm(`Lùi đơn #${r.ma} về bước “${TD.BUOC[r.b - 2]}”?`)) return;
+    try { await TD.lui(AU, k, r.b); delete donTd[k]["s" + r.b]; } catch (er) { tell(er.message); }
+    donBadge(); return renderDon();
+  }
+  if (a === "s5" || a === "s6") { b.disabled = true; await markDon(k, +a[1], { ma: r.ma }); renderDon(); }
+};
+$("#dq").oninput = renderDon;
+$("#dseg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; donF = b.dataset.f; for (const x of $("#dseg").children) x.classList.toggle("on", x === b); renderDon(); };
+$("#dReload").onclick = async () => { await loadDon(); renderDon(); };
+$("#openDon").onclick = async () => { go(5); renderDon(); if (await loadDon()) renderDon(); };
+setInterval(async () => { if (AU.connected() && (await loadDon()) && $("#v5").classList.contains("on")) renderDon(); }, 60000);
+
 // ---------- đăng nhập thợ (dùng chung với app cầu xe) ----------
 AU.initGate({ title: "Bóc Tách Lớp Biển", onState: ({ connected, who }) => {
   $("#whoPill").hidden = !who; $("#whoPill").textContent = who ? "Thợ: " + who.name : ""; $("#whoOut").hidden = !connected;
-  if (connected) pullCloud();
+  if (connected) { pullCloud(); loadDon(); }
 } });
 $("#whoOut").onclick = () => AU.logoutWorker();
 
 // ---------- điều hướng ----------
-function go(n) { $("#v4").classList.toggle("on", n === 4); $("#openHist").style.background = n === 4 ? "#fff" : ""; $("#openHist").style.color = n === 4 ? "var(--g)" : ""; for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", n < 4 && i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }
+function go(n) { for (const [v, b] of [[4, "#openHist"], [5, "#openDon"]]) { $("#v" + v).classList.toggle("on", n === v); $(b).style.background = n === v ? "#fff" : ""; $(b).style.color = n === v ? "var(--g)" : ""; } for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", n < 4 && i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }
 $("#s1").onclick = () => go(1); $("#s2").onclick = () => A && go(2); $("#s3").onclick = () => built && go(3);
 
 // ---------- cài đặt ----------
