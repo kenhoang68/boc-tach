@@ -37,3 +37,26 @@ test("ghi tiến độ: PATCH vào antam/boctach/tiendo, không đụng antam/db
   assert.equal(calls[0][0], "antam/boctach/tiendo/o1");
   assert.equal(calls[0][1].s3.by, "Thợ A"); assert.equal(calls[0][1].ma, "1");
 });
+
+test("đoán loại biển từ tên sản phẩm POS", () => {
+  assert.equal(TD.doanLoai({ product: "Biển số nhà INOX ăn mòn" }), "trung_inox");
+  assert.equal(TD.doanLoai({ product: "Biển đèn LED 50x35" }), "led");
+  assert.equal(TD.doanLoai({ product: "Biển alu giá rẻ" }), "re");
+  assert.equal(TD.doanLoai({ product: "Biển mica nổi" }), "trung_alu");
+  assert.equal(TD.doanLoai({ product: "Biển số nhà" }), "");
+});
+
+test("file thiết kế: xoá khi đơn xong 30 ngày hoặc gán quá 90 ngày", () => {
+  const f = (h) => ({ path: "p", at: new Date(now - h * H).toISOString() });
+  assert.equal(TD.canXoaFile({ file: f(10), s6: at(29 * 24) }, now), false);
+  assert.equal(TD.canXoaFile({ file: f(10), s6: at(31 * 24) }, now), true);
+  assert.equal(TD.canXoaFile({ file: f(91 * 24) }, now), true);
+  assert.equal(TD.canXoaFile({ file: f(10) }, now), false);
+});
+
+test("nén gzip rồi giải nén ra đúng file gốc", async () => {
+  const goc = new Blob(["%PDF-1.5 " + "0 0 m 10 10 l S ".repeat(5000)]);
+  const z = await TD.nen(goc);
+  assert.ok(z.size < goc.size / 5);
+  assert.equal(await (await TD.giaiNen(z)).text(), await goc.text());
+});

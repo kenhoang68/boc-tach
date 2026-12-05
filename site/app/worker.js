@@ -214,3 +214,4 @@ async function drawSheet(sh) {
   for (const g of sh.placed) { const p = new Path2D(); for (const r of g) { r.forEach((q, i) => { const x = pad + (q.X / G.SC) * s, y = pad + (q.Y / G.SC) * s; i ? p.lineTo(x, y) : p.moveTo(x, y); }); p.closePath(); } c.fill(p, "evenodd"); c.stroke(p); }
   return await cv.convertToBlob({ type: "image/png" });
 }
+post("ready", {}); // báo đã nạp xong (worker phân tích trước chờ tín hiệu này rồi mới gửi file)

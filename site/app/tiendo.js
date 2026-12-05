@@ -50,3 +50,22 @@ export async function danhDau(AU, k, i, extra = {}) {
   return v;
 }
 export const lui = (AU, k, i) => AU.fbDel(`antam/boctach/tiendo/${k}/s${i}`);
+
+// đoán loại biển từ tên sản phẩm trên POS (người bóc tách vẫn đổi được)
+export function doanLoai(o) {
+  const n = norm([o.product, ...(Array.isArray(o.items) ? o.items.map((x) => x.name || "") : [])].join(" "));
+  if (/led|den led|bien den|hop den/.test(n)) return "led";
+  if (/inox/.test(n)) return "trung_inox";
+  if (/gia re|bsn re|alu in|in uv/.test(n)) return "re";
+  if (/alu|mica/.test(n)) return "trung_alu";
+  return "";
+}
+// file thiết kế đã xong 30 ngày (hoặc gán quá 90 ngày) thì xoá khỏi kho cho nhẹ
+export function canXoaFile(t, now = Date.now()) {
+  if (!t || !t.file || !t.file.path) return false;
+  const xong = t.s6 && Date.parse(t.s6.at), gan = Date.parse(t.file.at);
+  return (xong && now - xong > 30 * 864e5) || (gan && now - gan > 90 * 864e5);
+}
+// nén gzip trước khi tải lên (file .ai thường giảm 30–60%), tải về thì giải nén
+export const nen = async (blob) => new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+export const giaiNen = async (blob) => new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob();

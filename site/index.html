@@ -241,6 +241,7 @@ pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;backgrou
 .sp div small{display:block;color:var(--mut);font-weight:400;font-size:10.5px}
 .dc .ac{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.dc .ac .btn{min-height:38px;padding:7px 14px}
 .dc .ac a{font-size:12.5px;color:var(--mut);margin-left:auto}
+.fi{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:9px;padding:8px 10px;font-size:13px}.fi img{width:120px;height:86px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;flex:none}.fi small{color:var(--mut)}.fi .tr{display:inline-block;margin-top:2px}
 @media(max-width:700px){.sp div{font-size:10px}.sp div small{display:none}}
 </style>
 <section class="view" id="v5">
@@ -641,14 +642,14 @@ async function onAllFiles(m) {
 
 // ---------- đơn hàng thật từ app Quản lý (POS) + tiến độ 6 bước ----------
 const TD = await import("./app/tiendo.js");
-let donOrders = [], donTd = {}, donF = "all", curDon = null, donLoaded = false;
+let donOrders = [], donTd = {}, donF = "all", curDon = null, donLoaded = false, upMsg = {};
 const ngan = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + " " + d.getDate() + "/" + (d.getMonth() + 1); };
 const gioTxt = (h) => (h < 1 ? Math.max(1, Math.round(h * 60)) + " phút" : h < 48 ? Math.round(h) + " giờ" : Math.round(h / 24) + " ngày");
 async function loadDon() {
   if (!AU.connected()) return false;
   try { [donOrders, donTd] = await Promise.all([TD.taiDon(AU), TD.taiTienDo(AU)]); donLoaded = true; $("#dWhere").textContent = `Cập nhật lúc ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.`; }
   catch (e) { $("#dWhere").textContent = "Không tải được đơn từ app Quản lý: " + e.message + "."; return false; }
-  donBadge(); return true;
+  donBadge(); preRun(); donKho(); return true;
 }
 function donBadge() {
   const ds = TD.dsDon(donOrders, donTd), cho = ds.filter((r) => r.b <= 2).length, tre = ds.filter((r) => r.tre).length, el = $("#donBadge");
@@ -668,12 +669,16 @@ function renderDon() {
     const tre = r.tre === "bt" ? `<span class="tr">Trễ: tạo đơn ${gioTxt(r.gioTao)} chưa bóc tách xong</span>` : r.tre === "dung" ? `<span class="tr dung">Đứng ở “${TD.BUOC[r.b - 1]}” ${gioTxt(r.gioDung)}</span>` : "";
     const nut = r.b <= 2 ? `<button class="btn" data-act="boc">${r.b === 2 ? "Tiếp tục bóc tách" : "Bóc tách đơn này"}</button>`
       : r.b <= 4 ? `<button class="btn" data-act="s5">▶ Bắt đầu sản xuất</button>` : r.b === 5 ? `<button class="btn" data-act="s6">✓ Xong – đã KCS</button>` : "";
+    const fi = r.t.file, pre = r.t.pre, mb = (n) => (n / 1048576).toFixed(1) + " MB";
+    const fiHtml = upMsg[r.k] ? `<div class="fi">⏳ ${esc(upMsg[r.k])}</div>`
+      : fi ? `<div class="fi">${pre && pre.thumb ? `<img src="${pre.thumb}" alt="Xem trước biển ${esc(r.ma)}">` : ""}<div>📎 <b>${esc(fi.name)}</b> · ${mb(fi.size)}${fi.gz ? ` (nén còn ${mb(fi.nen)})` : ""}<br><small>Gán bởi ${esc(fi.by || "?")} · ${esc(ngan(fi.at))}</small><br>${pre ? (pre.err ? `<span class="tr">File lỗi: ${esc(pre.err)} – sale gửi lại file khác</span>` : `<span class="tag ok">Đã phân tích sẵn</span> Khổ ${esc(pre.kho)} · ${pre.n} chi tiết`) : `<span class="tag">Chờ phân tích</span>`}</div></div>`
+      : r.t.fileXoa ? `<small class="mut">File thiết kế đã tự xoá khỏi kho ngày ${esc(ngan(r.t.fileXoa))}.</small>` : r.b <= 2 ? `<small class="mut">Chưa có file thiết kế – sale bấm “📎 Gán file thiết kế”.</small>` : "";
     const items = Array.isArray(o.items) && o.items.length ? o.items.map((x) => `${x.name || x.product || ""}${x.qty > 1 ? " ×" + x.qty : ""}`).join(", ") : o.product || "";
     return `<div class="dc b${r.b}${r.tre === "bt" ? " tre" : ""}" data-k="${esc(r.k)}">
       <div class="top"><b>#${esc(r.ma)}</b><span>${esc(o.customer || "Khách")}${o.phone ? " · " + esc(o.phone) : ""}</span>${tre}</div>
       <small class="mut">${esc(items)}${o.sellerName ? " · Sale: " + esc(o.sellerName) : ""} · Tạo ${esc(fmt(o.createdAt || o.date))}${o.statusName ? " · POS: " + esc(o.statusName) : ""}</small>
-      <div class="sp">${sp}</div>
-      <div class="ac">${nut}${r.b > 1 ? `<a href="#" data-act="lui">↺ Lùi về “${TD.BUOC[r.b - 2]}”</a>` : ""}</div></div>`;
+      <div class="sp">${sp}</div>${fiHtml}
+      <div class="ac">${nut}${r.b <= 2 && !upMsg[r.k] ? `<button class="btn2" data-act="gan">${fi ? "Đổi file thiết kế" : "📎 Gán file thiết kế"}</button>` : ""}${r.b > 1 ? `<a href="#" data-act="lui">↺ Lùi về “${TD.BUOC[r.b - 2]}”</a>` : ""}</div></div>`;
   }).join("");
 }
 async function markDon(k, i, extra) {
@@ -688,16 +693,95 @@ $("#dlist").onclick = async (e) => {
   const a = b.dataset.act;
   if (a === "boc") {
     curDon = { k, ma: r.ma }; $("#ma").value = r.ma; $("#kh").value = r.o.customer || "";
+    const lo = TD.doanLoai(r.o); if (lo) setLoai(lo);
     if (r.b < 2) await markDon(k, 2, { ma: r.ma });
-    go(1); tell(`Đang bóc tách đơn #${r.ma} – ${r.o.customer || ""}. Thả file thiết kế vào.`); return;
+    go(1);
+    if (!r.t.file) { tell(`Đang bóc tách đơn #${r.ma} – ${r.o.customer || ""}. Thả file thiết kế vào.`); return; }
+    tell(`Đang lấy file thiết kế của đơn #${r.ma}…`); const p = progEl(1); p.box.classList.add("on"); p.msg.textContent = "Đang lấy file thiết kế sale đã gán…";
+    try { await openFile(await tkFile(r.t.file)); } catch (er) { p.box.classList.remove("on"); tell(er.message + " – kéo thả file tay."); }
+    return;
   }
   if (a === "lui") {
     if (!confirm(`Lùi đơn #${r.ma} về bước “${TD.BUOC[r.b - 2]}”?`)) return;
     try { await TD.lui(AU, k, r.b); delete donTd[k]["s" + r.b]; } catch (er) { tell(er.message); }
     donBadge(); return renderDon();
   }
+  if (a === "gan") { ganK = k; ganInp.click(); return; }
   if (a === "s5" || a === "s6") { b.disabled = true; await markDon(k, +a[1], { ma: r.ma }); renderDon(); }
 };
+// ---------- file thiết kế sale gán vào đơn: kho Firebase (nén gzip) + phân tích trước + tự xoá ----------
+// tiendo/{k}.file = {path,name,size,nen,gz,at,by} · tiendo/{k}.pre = {thumb,kho,n,at} hoặc {err}
+const tkKey = (path) => "tk:" + path;
+async function tkFile(fi) { // lấy file gốc: bộ nhớ máy này trước, không có thì tải từ kho rồi giữ lại (tối đa 20 file)
+  let b = await kv.get(tkKey(fi.path));
+  if (!b) {
+    b = await AU.stGet(fi.path); if (fi.gz) b = await TD.giaiNen(b);
+    await kv.set(tkKey(fi.path), b);
+    const ds = ((await kv.get("tkList")) || []).filter((x) => x !== fi.path); ds.push(fi.path);
+    while (ds.length > 20) await kv.set(tkKey(ds.shift()), null);
+    await kv.set("tkList", ds);
+  }
+  return new File([b], fi.name);
+}
+let ganK = null;
+const ganInp = Object.assign(document.createElement("input"), { type: "file", accept: ".ai,.pdf", hidden: true }); document.body.append(ganInp);
+ganInp.onchange = () => { const f = ganInp.files[0]; ganInp.value = ""; if (f && ganK) ganFile(ganK, f); };
+async function ganFile(k, f) {
+  if (!/\.(ai|pdf)$/i.test(f.name)) return tell("Cần file .ai hoặc .pdf (file .rar/.zip giải nén trước).");
+  if (f.size > 300 * 1048576) return tell("File trên 300 MB – lưu lại file nhẹ hơn rồi gán.");
+  const r = TD.dsDon(donOrders, donTd).find((x) => x.k === k), old = donTd[k] && donTd[k].file, wk = AU.worker();
+  try {
+    upMsg[k] = `Đang nén ${f.name}…`; renderDon();
+    const z = await TD.nen(f), gz = z.size < f.size * 0.95, body = gz ? z : f;
+    upMsg[k] = `Đang tải lên ${(body.size / 1048576).toFixed(1)} MB…`; renderDon();
+    const path = `boctach/thietke/${k}/${Date.now()}_${f.name.replace(/[^\w.-]+/g, "_")}`;
+    await AU.stPut(path, body, gz ? "application/gzip" : "application/octet-stream");
+    const fi = { path, name: f.name, size: f.size, nen: body.size, gz, at: new Date().toISOString(), by: wk ? wk.name : "" };
+    await AU.fbPatch("antam/boctach/tiendo/" + k, { file: fi, pre: null, preClaim: null, fileXoa: null, ...(r ? { ma: r.ma } : {}) });
+    const t = (donTd[k] = { ...(donTd[k] || {}), file: fi, ...(r ? { ma: r.ma } : {}) }); delete t.pre; delete t.preClaim; delete t.fileXoa;
+    await kv.set(tkKey(path), f); // máy gán file khỏi phải tải lại
+    if (old && old.path) AU.stDel(old.path).catch(() => {});
+    tell(`Đã gán file ${f.name} vào đơn #${r ? r.ma : k}.`);
+  } catch (e) { tell("Chưa gán được file: " + e.message); }
+  delete upMsg[k]; renderDon(); preRun();
+}
+// phân tích trước bằng 1 worker riêng (không đụng bóc tách đang làm trên màn hình)
+function preAnalyse(f, lo) {
+  return new Promise(async (ok, no) => {
+    const w = new Worker(new URL("./app/worker.js", import.meta.url), { type: "module" });
+    const to = setTimeout(() => { w.terminate(); no(new Error("phân tích quá 3 phút")); }, 180000);
+    w.onmessage = async (ev) => {
+      const m = ev.data;
+      if (m.type === "error") { clearTimeout(to); w.terminate(); no(new Error(m.msg)); }
+      else if (m.type === "analysis") { clearTimeout(to); w.terminate();
+        ok({ thumb: await b2u(await thumbOf(m.png, 300, 0.75)), kho: `${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm`, n: m.els.length, at: new Date().toISOString() }); }
+    };
+    const bytes = await f.arrayBuffer(); w.addEventListener("message", (ev) => { if (ev.data.type === "ready") w.postMessage({ type: "open", bytes, loai: lo || loai, kho, S }, [bytes]); }, { once: true });
+  });
+}
+let preBusy = false;
+async function preRun() {
+  if (preBusy || !AU.connected()) return;
+  const now = Date.now(), r = TD.dsDon(donOrders, donTd).find((x) => x.b <= 2 && x.t.file && !x.t.pre && !(x.t.preClaim && now - Date.parse(x.t.preClaim) < 5 * 60e3));
+  if (!r) return;
+  preBusy = true; const k = r.k, path = r.t.file.path;
+  try {
+    await AU.fbPatch("antam/boctach/tiendo/" + k, { preClaim: new Date().toISOString() }); // máy khác thấy thì khỏi làm trùng
+    let pre; try { pre = await preAnalyse(await tkFile(r.t.file), TD.doanLoai(r.o)); } catch (e) { pre = { err: String(e.message || e).slice(0, 160), at: new Date().toISOString() }; }
+    if (donTd[k] && donTd[k].file && donTd[k].file.path === path) { // sale chưa đổi file trong lúc phân tích
+      await AU.fbPatch("antam/boctach/tiendo/" + k, { pre, preClaim: null }); donTd[k].pre = pre;
+      if ($("#v5").classList.contains("on")) renderDon();
+    }
+  } catch (e) { console.warn("phân tích trước", e); }
+  preBusy = false; setTimeout(preRun, 500);
+}
+let khoDon = 0;
+async function donKho() { // xoá file thiết kế: đơn xong 30 ngày hoặc file gán quá 90 ngày (ảnh nhỏ + phiếu vẫn giữ)
+  if (Date.now() - khoDon < 3600e3) return; khoDon = Date.now();
+  for (const [k, t] of Object.entries(donTd)) if (TD.canXoaFile(t)) {
+    try { await AU.stDel(t.file.path); const at = new Date().toISOString(); await AU.fbPatch("antam/boctach/tiendo/" + k, { file: null, fileXoa: at }); delete t.file; t.fileXoa = at; } catch (e) { console.warn(e); }
+  }
+}
 $("#dq").oninput = renderDon;
 $("#dseg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; donF = b.dataset.f; for (const x of $("#dseg").children) x.classList.toggle("on", x === b); renderDon(); };
 $("#dReload").onclick = async () => { await loadDon(); renderDon(); };

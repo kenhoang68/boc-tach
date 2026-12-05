@@ -5,3 +5,4 @@ tests/fixtures/
 .claude/
 tests/mau/
 docs/
+site/_tmp/

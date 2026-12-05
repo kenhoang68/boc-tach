@@ -40,6 +40,19 @@ export async function fbPut(path, data) { const t = await token(); if (!t) throw
 export async function fbPatch(path, data) { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); const r = await fetch(`${FB_DB}/${path}.json?auth=${t}`, { method: "PATCH", body: JSON.stringify(data) }); if (!r.ok) throw new Error("Firebase từ chối ghi (" + r.status + ")"); }
 export async function fbDel(path) { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); const r = await fetch(`${FB_DB}/${path}.json?auth=${t}`, { method: "DELETE" }); if (!r.ok) throw new Error("Firebase từ chối xoá (" + r.status + ")"); }
 
+// ---------- kho file Firebase Storage (file thiết kế sale gán vào đơn) ----------
+// Tách hẳn khỏi Realtime DB: app Quản lý không tải các file này. Đường dẫn tính từ gốc bucket.
+export const FB_BUCKET = "antamdecor-48b58.firebasestorage.app";
+const stUrl = (path) => `https://firebasestorage.googleapis.com/v0/b/${FB_BUCKET}/o/${encodeURIComponent(path)}`;
+async function stAuth() { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); return { Authorization: "Firebase " + t }; }
+export async function stPut(path, blob, type = "application/octet-stream") {
+  const r = await fetch(`https://firebasestorage.googleapis.com/v0/b/${FB_BUCKET}/o?uploadType=media&name=${encodeURIComponent(path)}`, { method: "POST", headers: { ...(await stAuth()), "Content-Type": type }, body: blob });
+  if (!r.ok) throw new Error("Kho file từ chối lưu (" + r.status + ")" + (r.status === 403 ? " – kiểm tra Rules của Storage cho thư mục boctach/" : ""));
+  return r.json();
+}
+export async function stGet(path) { const r = await fetch(stUrl(path) + "?alt=media", { headers: await stAuth() }); if (!r.ok) throw new Error("Không tải được file từ kho (" + r.status + ")"); return r.blob(); }
+export async function stDel(path) { const r = await fetch(stUrl(path), { method: "DELETE", headers: await stAuth() }); if (!r.ok && r.status !== 404) throw new Error("Không xoá được file trong kho (" + r.status + ")"); }
+
 // ---------- màn vào máy (gate) ----------
 const CSS = `.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
 .gate .gc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,100%);display:flex;flex-direction:column;gap:10px}
