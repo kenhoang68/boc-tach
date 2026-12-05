@@ -210,8 +210,8 @@ pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;backgrou
 <section class="view" id="v4">
   <div class="card">
     <h2>Lịch sử xuất file <span class="mut" id="hcount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
-    <div class="hbar"><input id="hq" placeholder="Tìm mã đơn hoặc tên khách" aria-label="Tìm đơn"><div class="seg" id="hseg"><button data-f="all" class="on">Tất cả</button><button data-f="chua">Chưa xong</button><button data-f="xong">Đã xong</button></div></div>
-    <p class="mut" style="margin:0 0 12px;font-size:13px">Lưu trên máy này (trình duyệt này). Mỗi mã đơn một thẻ, xuất lại thì cập nhật ảnh và giữ ô đã tích.</p>
+    <div class="hbar"><input id="hq" placeholder="Tìm mã đơn hoặc tên khách" aria-label="Tìm đơn"><div class="seg" id="hseg"><button data-f="all" class="on">Tất cả</button><button data-f="chua">Chờ bóc tách</button><button data-f="xong">Đã bóc tách/thiết kế</button></div></div>
+    <p class="mut" style="margin:0 0 12px;font-size:13px">Lưu trên máy này (trình duyệt này). Đơn mới xuất hiện ở trạng thái <b>Chờ bóc tách</b>; tích “Đã bóc tách/thiết kế” khi xong. Xuất lại cùng mã thì cập nhật ảnh, giữ trạng thái.</p>
     <div class="hgrid" id="hgrid"></div>
   </div>
 </section>
@@ -484,30 +484,31 @@ async function saveHist(m) {
     const ma = curMa(), old = await DB.get(ma);
     await DB.put({ ma, kh: $("#kh").value.trim(), loai, file: fileName, kho: A ? `${(A.PB[2] - A.PB[0]).toFixed(0)} × ${(A.PB[3] - A.PB[1]).toFixed(0)} mm` : "",
       ngay: new Date().toISOString(), lan: ((old && old.lan) || 0) + 1, thumb: await thumbOf(m.thanhPham), phieu: m.phieuPng,
-      nFile: m.sheets.length + m.prints.length, daTK: !!(old && old.daTK), daBT: !!(old && old.daBT), tao: (old && old.tao) || new Date().toISOString() });
+      nFile: m.sheets.length + m.prints.length, xong: !!(old && xongOf(old)), tao: (old && old.tao) || new Date().toISOString() });
   } catch (err) { console.warn("Không lưu được lịch sử", err); }
 }
 let hFilter = "all";
+const xongOf = (r) => (r.xong !== undefined ? r.xong : !!(r.daTK && r.daBT)); // bản cũ có 2 ô tích
 const LOAI_TEN = Object.fromEntries(LOAI.map(([k, t]) => [k, t]));
 const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString("vi-VN") + " " + d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }); };
 async function renderHist() {
   let list = []; try { list = await DB.all(); } catch {}
   list.sort((a, b) => b.ngay.localeCompare(a.ngay));
-  const q = $("#hq").value.trim().toLowerCase(), xong = (r) => r.daTK && r.daBT;
+  const q = $("#hq").value.trim().toLowerCase(), xong = xongOf;
   const shown = list.filter((r) => (!q || (r.ma + " " + (r.kh || "")).toLowerCase().includes(q)) && (hFilter === "all" || (hFilter === "xong" ? xong(r) : !xong(r))));
-  $("#hcount").textContent = `· ${list.length} đơn · ${list.filter(xong).length} đã xong`;
+  $("#hcount").textContent = `· ${list.length} đơn · ${list.filter((r) => !xong(r)).length} chờ bóc tách · ${list.filter(xong).length} đã bóc tách/thiết kế`;
   if (!shown.length) { $("#hgrid").innerHTML = `<div class="empty">${list.length ? "Không có đơn nào khớp." : "Chưa có đơn nào. Xuất file ở bước 3 thì đơn sẽ hiện ở đây."}</div>`; return; }
   $("#hgrid").innerHTML = shown.map((r) => `<div class="hc${xong(r) ? " xong" : ""}" data-ma="${esc(r.ma)}">
     <div class="th" data-act="xem" title="Xem phiếu sản xuất"><img alt="Biển ${esc(r.ma)}" data-thumb="${esc(r.ma)}"></div>
-    <div class="bd"><div><span class="tag${xong(r) ? " ok" : ""}">${xong(r) ? "Đã xong" : "Chưa xong"}</span></div><b>${esc(r.ma)}</b>
+    <div class="bd"><div><span class="tag${xong(r) ? " ok" : ""}">${xong(r) ? "Đã bóc tách/thiết kế" : "Chờ bóc tách"}</span></div><b>${esc(r.ma)}</b>
       <small>${esc(r.kh || "Chưa ghi tên khách")} · ${esc(LOAI_TEN[r.loai] || r.loai)} · ${esc(r.kho)}<br>Xuất ${fmt(r.ngay)}${r.lan > 1 ? ` · ${r.lan} lần` : ""} · ${r.nFile} file</small>
-      <div class="ck"><label><input type="checkbox" data-ck="daTK"${r.daTK ? " checked" : ""}>Đã thiết kế</label><label><input type="checkbox" data-ck="daBT"${r.daBT ? " checked" : ""}>Đã bóc tách</label></div></div>
+      <div class="ck"><label><input type="checkbox" data-ck="xong"${xong(r) ? " checked" : ""}>Đã bóc tách/thiết kế</label></div></div>
     <div class="ft"><button class="dl1" data-act="xem">Phiếu PNG</button><button class="dl1" data-act="in">In phiếu</button><button class="btn2" data-act="xoa" style="margin-left:auto;min-height:32px;padding:4px 10px;font-size:12px">Xoá</button></div></div>`).join("");
   for (const r of shown) { const i = document.querySelector(`img[data-thumb="${CSS.escape(r.ma)}"]`); if (i) i.src = URL.createObjectURL(r.thumb); }
 }
 $("#hq").oninput = renderHist;
 $("#hseg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; hFilter = b.dataset.f; for (const x of $("#hseg").children) x.classList.toggle("on", x === b); renderHist(); };
-$("#hgrid").onchange = async (e) => { const k = e.target.dataset.ck; if (!k) return; const ma = e.target.closest(".hc").dataset.ma, r = await DB.get(ma); if (!r) return; r[k] = e.target.checked; await DB.put(r); renderHist(); };
+$("#hgrid").onchange = async (e) => { const k = e.target.dataset.ck; if (!k) return; const ma = e.target.closest(".hc").dataset.ma, r = await DB.get(ma); if (!r) return; r[k] = e.target.checked; delete r.daTK; delete r.daBT; await DB.put(r); renderHist(); };
 $("#hgrid").onclick = async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const ma = b.closest(".hc").dataset.ma, r = await DB.get(ma); if (!r) return;
   if (b.dataset.act === "xem") showZoom(r.phieu, "Phiếu sản xuất · " + r.ma, `${r.ma}_PHIEU-SAN-XUAT.png`);
