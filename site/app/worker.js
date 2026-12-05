@@ -7,7 +7,7 @@ import { capture, sampleShadeColors } from "./capture.js";
 import * as R from "./rules.js";
 
 G.setClipper(self.ClipperLib);
-let cap = null, A = null, store = null;
+let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
 const post = (type, data, tr) => self.postMessage({ type, ...data }, tr || []);
 const prog = (msg, p) => post("prog", { msg, p });
 
@@ -126,6 +126,15 @@ self.onmessage = async (ev) => {
       }
       if (!nNew) { post("note", { msg: "Chi tiết đang chọn là 1 mảng liền, không tách được." }); return; }
       await sendAnalysis();
+    } else if (m.type === "file") { // tải 1 file lẻ từ gói vừa dựng
+      const f = lastFiles && lastFiles.find(([n]) => n === m.path); if (!f) return;
+      const type = /\.tif$/i.test(m.path) ? "image/tiff" : /\.dxf$/i.test(m.path) ? "application/dxf" : "text/plain;charset=utf-8";
+      post("file", { name: m.path.split("/").pop(), blob: new Blob([f[1]], { type }) });
+    } else if (m.type === "zipGroup") { // tải cả 1 nhóm máy (.zip)
+      if (!lastFiles) return;
+      const zip = new self.JSZip(), dir = zip.folder(`${lastMa}_${m.folder}`);
+      for (const [n, d] of lastFiles) if (n.startsWith(m.folder + "/")) dir.file(n.slice(m.folder.length + 1), d);
+      post("file", { name: `${lastMa}_${m.folder}.zip`, blob: await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } }) });
     } else if (m.type === "build") {
       applyAssign(m.assign);
       A.nenMat = m.nenMat;
@@ -133,7 +142,7 @@ self.onmessage = async (ev) => {
       prog("Đang vẽ ảnh mô phỏng…", 0.88);
       const sheetPngs = [];
       for (const sh of out.sheets) {
-        const png = await drawSheet(sh); sheetPngs.push({ mat: sh.mat, png, w: sh.w, h: sh.h, n: sh.n, du: sh.du, gap: sh.gap, nhom: R.nhomOf(sh.mat) });
+        const png = await drawSheet(sh); sheetPngs.push({ mat: sh.mat, path: `${R.nhomOf(sh.mat)}/${m.ma}_${sh.mat.replace(/\s+/g, "-").replace(/\+/g, "")}.dxf`, png, w: sh.w, h: sh.h, n: sh.n, du: sh.du, gap: sh.gap, nhom: R.nhomOf(sh.mat) });
       }
       const printPngs = [];
       for (const p of out.prints) {
@@ -150,7 +159,9 @@ self.onmessage = async (ev) => {
       for (const p of printPngs) root.file(`xem-truoc/${m.ma}_IN_${p.ten}.png`, p.png);
       root.file(`xem-truoc/${m.ma}_thanh-pham.png`, tp);
       const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
-      post("built", { zip: blob, sheets: sheetPngs, phieu: out.phieu, prints: printPngs, thanhPham: tp });
+      lastFiles = out.zipFiles; lastMa = m.ma;
+      const files = out.zipFiles.map(([n, d]) => ({ path: n, size: typeof d === "string" ? d.length : d.byteLength }));
+      post("built", { zip: blob, sheets: sheetPngs, phieu: out.phieu, prints: printPngs.map((p) => Object.assign(p, { path: `04_IN_UV/${m.ma}_${p.ten}_CMYK-SpotTrang_300dpi.tif` })), thanhPham: tp, files });
     }
   } catch (err) {
     post("error", { msg: String(err && err.message || err) });
