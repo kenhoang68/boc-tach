@@ -66,10 +66,43 @@ export function analyzeFull(cap, S = DEFAULT_SET, sampler = null) {
   const cands = shapes.filter((s) => s.a > 2000 && s.kind !== "stroke" && !dimRuns.some((r) => inside(r.b, s.b)));
   cands.sort((p, q) => q.a - p.a);
   if (!cands.length) throw new Error("Không tìm thấy viền biển trong file");
-  if (sampler) { sampler(G.bounds(cands[0].g)); for (const sh of shapes) if (sh.kind === "shade" && sh.src.rgb) sh.rgb = sh.src.rgb; }
   const runsOk = runs.filter((r) => !dimRuns.includes(r) && r.glyphs.length);
-  const A = buildElements(cands[0].g, shapes, runsOk, cap, S);
-  return { A, store: { shapes, runs: runsOk, cands: cands.slice(0, 6), plateIdx: 0 }, plateRgb: toHex(cands[0].rgb) };
+  // nhiều biển trong 1 file: mỗi khung lớn không nằm trong khung khác và có chi tiết bên trong là 1 biển
+  const inB = (b, B) => b[0] >= B[0] - 0.5 && b[1] >= B[1] - 0.5 && b[2] <= B[2] + 0.5 && b[3] <= B[3] + 0.5;
+  const cham = (b, B) => b[0] < B[2] && B[0] < b[2] && b[1] < B[3] && B[1] < b[3];
+  const tops = []; // từ lớn đến nhỏ, bỏ khung chạm/chồng lên biển đã nhận (tấm nền phụ tràn mép, bản sao clip)
+  for (const c of cands) if (!tops.some((t) => cham(c.b, t.b))) tops.push(c);
+  if (sampler) { for (const t of tops.length ? tops : [cands[0]]) sampler(t.b); for (const sh of shapes) if (sh.kind === "shade" && sh.src.rgb) sh.rgb = sh.src.rgb; }
+  const store = { shapes, runs: runsOk, cands: cands.slice(0, 6), plateIdx: 0 };
+  const signs = [];
+  for (const t of tops) {
+    const A = buildElements(t.g, shapes, runsOk, cap, S);
+    if (!A.els.some((e) => e.kind !== "screw")) continue; // khung trơn (ô màu, khung ghi chú) không phải biển
+    signs.push({ A, plateRgb: toHex(t.rgb), cands: cands.filter((c) => inB(c.b, t.b)).slice(0, 6), plateIdx: 0, qty: 1, on: true });
+  }
+  if (signs.length < 2) { // 1 biển: giữ đúng cách cũ (khung lớn nhất)
+    const A = buildElements(cands[0].g, shapes, runsOk, cap, S);
+    return { A, store, plateRgb: toHex(cands[0].rgb), signs: [{ A, plateRgb: toHex(cands[0].rgb), cands: store.cands, plateIdx: 0, qty: 1, on: true }] };
+  }
+  // thứ tự: artboard/hàng trên xuống, trái sang phải
+  signs.sort((p, q) => { const a = p.A.PB, b = q.A.PB; return a[1] < b[3] && b[1] < a[3] ? a[0] - b[0] : a[1] - b[1]; });
+  const ds = gopTrung(signs);
+  return { A: ds[0].A, store: { ...store, cands: ds[0].cands }, plateRgb: ds[0].plateRgb, signs: ds };
+}
+// biển giống hệt nhau (cùng khổ, cùng chi tiết ở cùng chỗ) -> gộp 1, tăng số lượng
+export function sigOf(A) {
+  const [x0, y0] = A.PB;
+  return { w: A.PB[2] - x0, h: A.PB[3] - y0, els: A.els.map((e) => ({ n: e.name, a: e.a, x: e.b[0] - x0, y: e.b[1] - y0 })).sort((p, q) => p.y - q.y || p.x - q.x) };
+}
+export function giongNhau(A, B) {
+  const a = sigOf(A), b = sigOf(B);
+  if (Math.abs(a.w - b.w) > 1 || Math.abs(a.h - b.h) > 1 || a.els.length !== b.els.length) return false;
+  return a.els.every((e, i) => { const f = b.els[i]; return e.n === f.n && Math.abs(e.a - f.a) <= Math.max(2, 0.03 * e.a) && Math.abs(e.x - f.x) <= 1 && Math.abs(e.y - f.y) <= 1; });
+}
+export function gopTrung(signs) {
+  const out = [];
+  for (const s of signs) { const d = out.find((o) => giongNhau(o.A, s.A)); if (d) d.qty += s.qty; else out.push(s); }
+  return out;
 }
 
 export function buildElements(plate, shapes, runs, cap, S = DEFAULT_SET) {
@@ -279,7 +312,15 @@ function cauNoi(isl, others, w) {
 const lo4 = (PB, d) => [[PB[0] + d, PB[1] + d], [PB[2] - d, PB[1] + d], [PB[0] + d, PB[3] - d], [PB[2] - d, PB[3] - d]];
 
 export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
-  const log = [], files = [], sheets = [];
+  return buildNhieu([{ A, qty: 1 }], loai, kho, S, maDon, onProg);
+}
+// Nhiều biển 1 đơn: mỗi biển bóc tách riêng (tên chi tiết có B1-, B2-), phôi cùng vật liệu xếp chung tấm, 1 phiếu ghi đủ.
+export async function buildNhieu(list, loai, kho, S, maDon, onProg = () => {}) {
+  const nhieu = list.length > 1;
+  const bs = list.map((b, i) => ({ ...b, tag: nhieu ? `B${i + 1}-` : "", ...bocBien(b.A, loai, S, nhieu ? `B${i + 1}-` : "") }));
+  return xuatGoi(bs, loai, S, maDon, onProg);
+}
+function bocBien(A, loai, S, tag) {
   const plate = A.plate, PB = A.PB;
   const LO = loai === "re" ? S.loRe : S.loTrung;
   const holes = S.khongKhoan && loai === "re" ? [] : G.union(...lo4(PB, S.loCachMep).map(([x, y]) => G.circle(x, y, LO / 2)));
@@ -318,7 +359,7 @@ export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
     }
     lop.push(["L1-DE", ten, "Mica trắng sữa 2mm", de], ["L2-VIEN", `Khung viền rỗng ${S.vienLED}mm`, "Mica cháo 3mm", G.diff(base, G.offset(plate, -S.vienLED, "miter"))], ["L3-DANDEN", "Dẫn đèn", "Mica cháo 3mm", base]); }
   lop.push(["NEN", "Nền", nenMat, nen]);
-  for (const [ma, , mat, g] of lop) phoi.push({ mat, ma, g });
+  for (const [ma, , mat, g] of lop) phoi.push({ mat, ma: tag + ma, g });
   const prints = []; // {ten, piece, items, opts}
   for (const e of noi) {
     let g = e.gc;
@@ -328,17 +369,17 @@ export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
     }
     if (isAlu(e.mat)) g = G.offset(G.offset(g, R, "round"), -R, "round");
     e.pieceG = g;
-    phoi.push({ mat: e.mat.replace(" + in UV", ""), ma: `CT${e.id}`, g });
-    if (e.mat.includes("+ in UV")) prints.push({ ten: `CT${e.id}_${slug(e.name)}`, piece: g, items: e.parts, opts: { vungIn: G.offset(g, -S.thuMau), vungTrang: G.offset(g, -S.thuMau - S.thuTrang) } });
+    phoi.push({ mat: e.mat.replace(" + in UV", ""), ma: `${tag}CT${e.id}`, g });
+    if (e.mat.includes("+ in UV")) prints.push({ ten: `${tag}CT${e.id}_${slug(e.name)}`, piece: g, items: e.parts, opts: { vungIn: G.offset(g, -S.thuMau), vungTrang: G.offset(g, -S.thuMau - S.thuTrang) } });
     // đệm / chân
     if (e.dem) {
       const layers = loai === "led" ? { "3": ["Mica cháo 3mm"], "5": ["Mica cháo 5mm"], "3+5": ["Mica cháo 3mm", "Mica cháo 5mm"], "3+3": ["Mica cháo 3mm", "Mica cháo 3mm"] }[e.dem] : { "3": ["Mica trong 3mm"], "5": ["Mica trong 5mm"], "3+5": ["Mica trong 3mm", "Mica trong 5mm"], "3+3": ["Mica trong 3mm", "Mica trong 3mm"] }[e.dem];
       const pc = cau[e.parent] || [];
-      (layers || []).forEach((m, k) => { let dg = e.gc; if (k === 0 && pc.length) dg = G.diff(dg, G.offset(G.union(...pc), 0.2, "miter")); phoi.push({ mat: m, ma: `CHAN${k + 1}-CT${e.id}`, g: dg }); });
+      (layers || []).forEach((m, k) => { let dg = e.gc; if (k === 0 && pc.length) dg = G.diff(dg, G.offset(G.union(...pc), 0.2, "miter")); phoi.push({ mat: m, ma: `${tag}CHAN${k + 1}-CT${e.id}`, g: dg }); });
     }
   }
   // ---- file in lên tấm (nền / tấm nền phụ): màu chi tiết "In UV" + nét định vị chi tiết nổi không thủng ----
-  const baseTargets = [{ id: "nen", ten: "NEN", piece: nen, mat: nenMat }, ...noi.filter((e) => e.nhom === "panel").map((e) => ({ id: e.id, ten: `CT${e.id}`, piece: e.pieceG, mat: e.mat }))];
+  const baseTargets = [{ id: "nen", ten: `${tag}NEN`, piece: nen, mat: nenMat }, ...noi.filter((e) => e.nhom === "panel").map((e) => ({ id: e.id, ten: `${tag}CT${e.id}`, piece: e.pieceG, mat: e.mat }))];
   for (const t of baseTargets) {
     const ins = inUV.filter((e) => e.parent === t.id || (t.id === "nen" && !baseTargets.some((x) => x.id === e.parent)));
     const lineEls = (loai === "re" || isAlu(t.mat)) ? noi.filter((e) => e.parent === t.id && !(t.id === "nen" && e.nhom === "panel" && loai === "trung_alu")) : [];
@@ -349,6 +390,13 @@ export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
     const lines = lineEls.map((e) => ({ g: G.diff(e.gc, G.offset(e.gc, -S.netDinhVi, "miter")) }));
     prints.push({ ten: `${t.ten}_in-len-tam`, piece: t.piece, items, opts: { vungIn, vungTrang: ins.length ? G.offset(vungIn, -S.thuTrang) : [], lines } });
   }
+  return { phoi, prints, notes, holes, LO, nen, thung, ranhNote, nenMat };
+}
+async function xuatGoi(bs, loai, S, maDon, onProg) {
+  const sheets = [], nhieu = bs.length > 1, isAlu = (m) => m.startsWith("Alu");
+  // phôi: biển số lượng ×n thì phôi nhân n lần
+  const phoi = bs.flatMap((b) => b.phoi.flatMap((p) => Array.from({ length: b.qty || 1 }, () => p)));
+  const prints = bs.flatMap((b) => b.prints.map((p) => Object.assign(p, { qty: b.qty || 1 })));
   // ---- xếp phôi từng vật liệu ----
   const mats = [...new Set(phoi.map((p) => p.mat))];
   const zipFiles = [];
@@ -378,15 +426,27 @@ export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
     p.W = r.W; p.H = r.H; p.prev = O.printPreview(r); done++;
   }
   // ---- phiếu ----
-  const L = [`PHIẾU BÓC TÁCH — ${maDon} · ${LOAI[loai]}`, `Khổ biển ${(PB[2] - PB[0]).toFixed(1)} × ${(PB[3] - PB[1]).toFixed(1)} mm`,
-    holes.length ? `4 lỗ vít Ø${LO}, tâm cách 2 mép góc ${S.loCachMep}mm` : "Không khoan lỗ (dán băng dính)", `Nền: ${nenMat}`, ...notes, "", "CHI TIẾT:"];
-  for (const e of A.els) L.push(`  #${e.id} ${e.name} → ${{ noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua" }[e.nhom]}${e.mat ? " · " + e.mat : ""}${e.dem ? " · đệm/chân " + e.dem + "mm" : ""}`);
-  L.push("", "FILE CẮT:");
+  const coLo = (b) => b.holes.length ? `4 lỗ vít Ø${b.LO}, tâm cách 2 mép góc ${S.loCachMep}mm` : "Không khoan lỗ (dán băng dính)";
+  const ctList = (b, L) => { for (const e of b.A.els) L.push(`  #${e.id} ${e.name} → ${{ noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua" }[e.nhom]}${e.mat ? " · " + e.mat : ""}${e.dem ? " · đệm/chân " + e.dem + "mm" : ""}`); };
+  const kh = (b) => `${(b.A.PB[2] - b.A.PB[0]).toFixed(1)} × ${(b.A.PB[3] - b.A.PB[1]).toFixed(1)} mm`;
+  let L;
+  if (!nhieu) {
+    const b = bs[0];
+    L = [`PHIẾU BÓC TÁCH — ${maDon} · ${LOAI[loai]}`, `Khổ biển ${kh(b)}`, coLo(b), `Nền: ${b.nenMat}`, ...b.notes, "", "CHI TIẾT:"];
+    ctList(b, L);
+  } else {
+    const tong = bs.reduce((t, b) => t + (b.qty || 1), 0);
+    L = [`PHIẾU BÓC TÁCH — ${maDon} · ${LOAI[loai]}`, `Đơn có ${tong} biển (${bs.length} mẫu): ${bs.map((b, i) => `B${i + 1} ${kh(b)}${b.qty > 1 ? " ×" + b.qty : ""}`).join(" · ")}`, coLo(bs[0]), `Nền: ${bs[0].nenMat}`,
+      ...bs.flatMap((b, i) => b.notes.map((n) => `B${i + 1} · ${n}`)), ""];
+    bs.forEach((b, i) => { L.push(`BIỂN ${i + 1} (B${i + 1}) — khổ ${kh(b)}${b.qty > 1 ? ` — số lượng ${b.qty} (giống hệt nhau)` : ""}:`); ctList(b, L); L.push(""); });
+    L.pop();
+  }
+  L.push("", nhieu ? "FILE CẮT (chung cả đơn, phôi cùng vật liệu xếp chung tấm):" : "FILE CẮT:");
   for (const s of sheets) L.push(`  ${nhomOf(s.mat)}/${s.mat}: ${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} chi tiết nhỏ dư (x3)` : ""}`);
-  if (prints.length) { L.push("", "FILE IN UV (CMYK SWOP 300dpi + Spot Color 1 = trắng):"); for (const p of prints) L.push(`  ${p.ten}: ${p.W}×${p.H}px + file viền đen định vị (K100, không lót trắng, nét ${S.vienDen ?? 0.5}mm, cùng khung)`);
+  if (prints.length) { L.push("", "FILE IN UV (CMYK SWOP 300dpi + Spot Color 1 = trắng):"); for (const p of prints) L.push(`  ${p.ten}: ${p.W}×${p.H}px + file viền đen định vị (K100, không lót trắng, nét ${S.vienDen ?? 0.5}mm, cùng khung)${p.qty > 1 ? ` — in ${p.qty} lần` : ""}`);
     L.push("  Cách in: in file viền đen trước -> đặt mica đã cắt khớp viền -> in file màu cùng gốc toạ độ."); }
-  if (loai === "led" && !ranhNote) L.push("", "LƯU Ý: đế LED không khoét rãnh dây nguồn.");
+  if (loai === "led" && !bs.every((b) => b.ranhNote)) L.push("", "LƯU Ý: đế LED không khoét rãnh dây nguồn.");
   zipFiles.push([`${maDon}_phieu-boc-tach.txt`, L.join("\r\n")]);
-  return { zipFiles, sheets, prints, phieu: L, nen, thung };
+  return { zipFiles, sheets, prints, phieu: L, nen: bs[0].nen, thung: bs[0].thung, bien: bs.map((b) => ({ A: b.A, qty: b.qty || 1, notes: b.notes, tag: b.tag })) };
 }
 export const slug = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "chi-tiet";

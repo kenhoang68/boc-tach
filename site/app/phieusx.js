@@ -23,7 +23,7 @@ function fit(c, s, w) {
 }
 function box(c, x, y, sz) { c.lineWidth = 2.5; c.strokeStyle = INK; c.strokeRect(x, y, sz, sz); }
 
-export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, ranh, ngay }) {
+export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, ranh, ngay, notes: notesIn = null, bienLbl = "", tag = "" }) {
   const used = A.els.filter((e) => e.kind !== "screw" || e.nhom !== "bo");
   // ---- ước lượng chiều cao các phần ----
   const PB = A.PB, pw = PB[2] - PB[0], ph = PB[3] - PB[1];
@@ -31,14 +31,15 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
   const rowH = used.length > 16 ? 34 : 40, fs = used.length > 16 ? 20 : 23, stH = 42;
   const steps = [];
   const ORD = ["01_LASER_MICA", "03_LASER_INOX", "02_CNC_ALU"];
-  for (const s of [...sheets].sort((a, b) => ORD.indexOf(a.nhom) - ORD.indexOf(b.nhom))) steps.push([MAY[s.nhom] || s.nhom, `${s.mat} — ${s.n} phôi${s.du ? ` (gồm ${s.du} dư x3)` : ""} · khổ ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm · cách ${s.gap}mm`]);
+  if (tag) steps.push(["File cắt", `Chung cả đơn — cắt 1 lần cho mọi biển, chi tiết biển này đánh dấu ${tag}`]);
+  for (const s of [...sheets].sort((a, b) => ORD.indexOf(a.nhom) - ORD.indexOf(b.nhom))) if (!tag || s.gom.some((g) => g.startsWith(tag))) steps.push([MAY[s.nhom] || s.nhom, `${s.mat} — ${tag ? `cả tấm ${s.n} phôi (có chi tiết biển này)` : `${s.n} phôi`}${s.du ? ` (gồm ${s.du} dư x3)` : ""} · khổ ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm · cách ${s.gap}mm`]);
   for (const p of prints) steps.push(["In UV", `${p.ten}: ① in viền đen → đặt mica khớp viền → ② in màu (cùng gốc)`]);
   const coLo = !(loai === "re" && S.khongKhoan);
   steps.push(["Khoan/đục", coLo ? `4 lỗ vít Ø${loai === "re" ? S.loRe : S.loTrung}, tâm cách 2 mép góc ${S.loCachMep}mm (đã có trong file cắt)` : "Không khoan — dán băng dính"]);
   steps.push(["Lắp ráp", "Lắp lớp theo thứ tự bên dưới, dán chi tiết đúng số trên hình"]);
   steps.push(["KCS", "Kiểm tra đủ chi tiết, đúng màu, đúng chân/đệm, không bong keo"]);
   const lop = lopLap(loai, A, S, ranh);
-  const notes = out.phieu.slice(4, out.phieu.indexOf("")).filter((l) => l.trim()); // nối lõi, rãnh, cảnh báo
+  const notes = notesIn || out.phieu.slice(4, out.phieu.indexOf("")).filter((l) => l.trim()); // nối lõi, rãnh, cảnh báo
   // khớp đúng từng bước vẽ bên dưới (đầu 200, ảnh, bảng, bước, lắp, lưu ý, ký tên 160 + lề M)
   const rest = Math.ceil(200 + 50 + 40 + rowH * (used.length + 1) + 50 + 40 + steps.length * stH + 30 + 40 + Math.ceil(lop.length / 2) * 40 + 30 + (notes.length ? 40 + notes.length * 60 : 0) + 160 + M);
   if (rest + imgH > 2339) imgH = Math.max(320, 2339 - rest); // ưu tiên vừa 1 trang A4
@@ -49,7 +50,7 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
   c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.textBaseline = "middle";
   // ---- đầu phiếu ----
   c.fillStyle = GREEN; c.fillRect(0, 0, W, 170);
-  c.fillStyle = "#fff"; c.font = FONT(800, 46); c.textAlign = "left"; c.fillText("PHIẾU SẢN XUẤT BIỂN", M, 62);
+  c.fillStyle = "#fff"; c.font = FONT(800, 46); c.textAlign = "left"; c.fillText(bienLbl ? `PHIẾU SẢN XUẤT · ${bienLbl.toUpperCase()}` : "PHIẾU SẢN XUẤT BIỂN", M, 62);
   c.font = FONT(500, 26); c.fillText(fit(c, `Khách: ${kh || "—"}   ·   ${R.LOAI[loai]}   ·   Khổ ${pw.toFixed(0)} × ${ph.toFixed(0)} mm   ·   ${ngay}`, W - 2 * M - 520), M, 122);
   c.textAlign = "right"; c.font = FONT(800, 44); c.fillText(fit(c, ma, 560), W - M, 62);
   c.font = FONT(500, 24); c.fillText("An Tâm Decor · Bóc Tách Lớp Biển", W - M, 122);

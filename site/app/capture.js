@@ -77,45 +77,52 @@ function parseTextSvg(svg) {
   return glyphs;
 }
 
+// Mọi artboard (trang PDF) đều được đọc: trang sau đặt bên phải trang trước, cách 50mm, để chung 1 hệ toạ độ.
 export function capture(mupdf, bytes) {
   const doc = mupdf.Document.openDocument(bytes, "application/pdf");
-  const page = doc.loadPage(0);
-  const pb = page.getBounds();
-  const shapes = [], images = [], clipStack = [];
-  const out = new mupdf.Buffer();
-  const writer = new mupdf.DocumentWriter(out, "svg", "text=path");
-  const svgDev = writer.beginPage(pb);
-  let nText = 0;
-  const dev = new mupdf.Device({
-    fillPath(path, eo, ctm, cs, color, alpha) {
-      const { rings } = pathRings(path, ctm);
-      if (rings.length) shapes.push({ kind: "fill", rings, eo, rgb: toRGB(cs, color), alpha });
-    },
-    strokePath(path, stroke, ctm, cs, color, alpha) {
-      const { rings, closed } = pathRings(path, ctm);
-      const sc = Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2]));
-      const w = stroke.getLineWidth() * sc * K;
-      if (rings.length && w > 0) shapes.push({ kind: "stroke", rings, closed, width: w, rgb: toRGB(cs, color), alpha });
-    },
-    clipPath(path, eo, ctm) { const { rings } = pathRings(path, ctm); clipStack.push({ rings, eo }); },
-    clipText() { clipStack.push(null); }, clipStrokeText() { clipStack.push(null); }, clipImageMask() { clipStack.push(null); }, clipStrokePath(p, st) { clipStack.push(null); try { st.destroy(); } catch (e) {} },
-    popClip() { clipStack.pop(); },
-    fillShade(shade, ctm, alpha) { try { shade.constructor._finalizer.unregister(shade); } catch (e) {} // MuPDF.js không keep shade -> tránh giải phóng 2 lần
-      for (let k = clipStack.length - 1; k >= 0; k--) { const c = clipStack[k]; if (c && c.rings.length) { shapes.push({ kind: "shade", rings: c.rings, eo: c.eo, rgb: null, alpha, shadeRef: { ctm } }); break; } }
-    },
-    fillImage(img, ctm) { const p = [mul(ctm, 0, 0), mul(ctm, 1, 0), mul(ctm, 0, 1), mul(ctm, 1, 1)]; const xs = p.map((q) => q[0] * K), ys = p.map((q) => q[1] * K); images.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]); },
-    fillText(text, ctm, cs, color, alpha) { nText++; svgDev.fillText(text, ctm, cs, color, alpha); },
-  });
-  page.run(dev, mupdf.Matrix.identity);
-  dev.close(); writer.endPage(); writer.close();
-  const glyphs = parseTextSvg(out.asString());
+  const shapes = [], images = [], glyphs = [], pages = [];
+  let nText = 0, offX = 0, box = null;
+  for (let pi = 0, n = doc.countPages(); pi < n; pi++) {
+    const page = doc.loadPage(pi), pb = page.getBounds(), off = offX - pb[0], M = [1, 0, 0, 1, off, -pb[1]];
+    const clipStack = [];
+    const out = new mupdf.Buffer();
+    const writer = new mupdf.DocumentWriter(out, "svg", "text=path");
+    const svgDev = writer.beginPage(pb);
+    const dev = new mupdf.Device({
+      fillPath(path, eo, ctm, cs, color, alpha) {
+        const { rings } = pathRings(path, ctm);
+        if (rings.length) shapes.push({ kind: "fill", rings, eo, rgb: toRGB(cs, color), alpha });
+      },
+      strokePath(path, stroke, ctm, cs, color, alpha) {
+        const { rings, closed } = pathRings(path, ctm);
+        const sc = Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2]));
+        const w = stroke.getLineWidth() * sc * K;
+        if (rings.length && w > 0) shapes.push({ kind: "stroke", rings, closed, width: w, rgb: toRGB(cs, color), alpha });
+      },
+      clipPath(path, eo, ctm) { const { rings } = pathRings(path, ctm); clipStack.push({ rings, eo }); },
+      clipText() { clipStack.push(null); }, clipStrokeText() { clipStack.push(null); }, clipImageMask() { clipStack.push(null); }, clipStrokePath(p, st) { clipStack.push(null); try { st.destroy(); } catch (e) {} },
+      popClip() { clipStack.pop(); },
+      fillShade(shade, ctm, alpha) { try { shade.constructor._finalizer.unregister(shade); } catch (e) {} // MuPDF.js không keep shade -> tránh giải phóng 2 lần
+        for (let k = clipStack.length - 1; k >= 0; k--) { const c = clipStack[k]; if (c && c.rings.length) { shapes.push({ kind: "shade", rings: c.rings, eo: c.eo, rgb: null, alpha, shadeRef: { ctm }, page: pi }); break; } }
+      },
+      fillImage(img, ctm) { const p = [mul(ctm, 0, 0), mul(ctm, 1, 0), mul(ctm, 0, 1), mul(ctm, 1, 1)]; const xs = p.map((q) => q[0] * K), ys = p.map((q) => q[1] * K); images.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]); },
+      fillText(text, ctm, cs, color, alpha) { nText++; svgDev.fillText(text, ctm, cs, color, alpha); },
+    });
+    page.run(dev, M); // toạ độ trang này: dời sang phải offX
+    dev.close(); writer.endPage(); writer.close();
+    glyphs.push(...parseTextSvg(out.asString()));
+    const w = pb[2] - pb[0], h = pb[3] - pb[1];
+    pages.push({ page, M, box: [offX * K, 0, (offX + w) * K, h * K] });
+    box = box ? [0, 0, (offX + w) * K, Math.max(box[3], h * K)] : [0, 0, w * K, h * K];
+    offX += w + 50 / K;
+  }
   // màu đại diện cho hình tô gradient: vẽ lại trang ở độ phân giải thấp rồi lấy trung vị trong hình
-  return { page, doc, pageBox: pb.map((v) => v * K), shapes, glyphs, images, nText };
+  return { page: pages[0].page, pages, doc, pageBox: box, shapes, glyphs, images, nText, nPages: pages.length };
 }
 
 // Lấy màu trung vị bên trong các hình gradient từ ảnh render trang (1 px/mm)
-export function sampleShadeColors(mupdf, page, shapes, box) {
-  const shades = shapes.filter((s) => s.kind === "shade");
+export function sampleShadeColors(mupdf, page, shapes, box, pages = null) {
+  const shades = shapes.filter((s) => s.kind === "shade" && s.rings.some((r) => r.some(([x, y]) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3])));
   if (!shades.length) return;
   const res = 3; // px/mm
   const s = res * K; // px trên mỗi pt
@@ -124,7 +131,11 @@ export function sampleShadeColors(mupdf, page, shapes, box) {
   const pix = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, [0, 0, W, H], false);
   pix.clear(255);
   const dev = new mupdf.DrawDevice(mupdf.Matrix.concat(mupdf.Matrix.translate(-x0, -y0), mupdf.Matrix.scale(s, s)), pix);
-  page.run(dev, mupdf.Matrix.identity); dev.close();
+  for (const pg of pages || [{ page, M: mupdf.Matrix.identity, box }]) {
+    if (pg.box[0] > box[2] || pg.box[2] < box[0]) continue;
+    pg.page.run(dev, pg.M);
+  }
+  dev.close();
   const px = pix.getPixels(), st = pix.getStride(), nc = pix.getNumberOfComponents() + pix.getAlpha();
   const ox = x0 * K, oy = y0 * K;
   for (const sh of shades) {

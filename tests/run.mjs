@@ -17,7 +17,7 @@ G.setClipper(ClipperLib);
 export async function run(file, loai, ma = "TEST", { assign = null, nenMat = null, S = R.DEFAULT_SET, kho = R.DEFAULT_KHO, onProg } = {}) {
   const t0 = Date.now();
   const cap = capture(mupdf, new Uint8Array(readFileSync(file)));
-  const res = R.analyzeFull(cap, S, (box) => sampleShadeColors(mupdf, cap.page, cap.shapes, box));
+  const res = R.analyzeFull(cap, S, (box) => sampleShadeColors(mupdf, cap.page, cap.shapes, box, cap.pages));
   const A = res.A;
   R.defaults(A, loai, kho, S);
   if (assign) assign(A);

@@ -124,6 +124,12 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
 .act{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .note{margin:0 0 8px;font-size:13px;color:var(--o);min-height:0}.note:empty{display:none}
 .rn{border:0;background:none;padding:0 4px;color:var(--mut);font-size:13px;min-height:0}.rn:hover{color:var(--g)}
+.btabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.btabs button{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:6px 12px;font-weight:700;font-size:13px;display:flex;gap:6px;align-items:center}
+.btabs button small{font-weight:500;color:var(--mut)}.btabs button.on{background:var(--g);color:#fff;border-color:var(--g)}.btabs button.on small{color:#e6f2ea}
+.btabs button.off{opacity:.5;text-decoration:line-through}.btabs .sl{background:var(--o);color:#fff;border-radius:20px;padding:0 7px;font-size:11px}
+.btabs label{margin:0 0 0 auto;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink);font-weight:600;cursor:pointer}
+.bnote{margin:0 0 8px;font-size:13px;color:var(--gt);font-weight:600}
 .nm input{width:100%;border:1px solid var(--o);border-radius:6px;padding:3px 6px;font-size:13px;font-weight:600;background:var(--card)}
 @media(max-width:1000px){#v2 .grid{grid-template-columns:1fr}.tbl{max-height:none}}
 </style>
@@ -131,6 +137,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
   <div class="grid">
     <div class="card">
       <h2>Tấm biển <span class="mut" id="dims" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
+      <p class="bnote" id="bienNote" hidden></p><div class="btabs" id="bienTabs" hidden></div>
       <div class="stage"><canvas id="cv" width="900" height="600"></canvas></div>
       <div class="legend"><span><i style="background:var(--o)"></i>Đang chọn</span><span><i style="background:var(--g)"></i>Chi tiết app tách được</span><span>Bấm vào chi tiết để chọn · giữ Shift chọn nhiều</span></div>
       <div class="info">
@@ -334,8 +341,23 @@ function onAnalysis(m) {
   $("#dims").textContent = `· ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm · ${els.length} chi tiết · đã bỏ ${m.nImg} ảnh hiệu ứng`;
   $("#plateSel").innerHTML = (m.plateIdx < 0 ? `<option value="-1" selected>Tự chọn · ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm</option>` : "") + m.plateCands.map((c, i) => `<option value="${i}"${i === m.plateIdx ? " selected" : ""}>${c.w.toFixed(0)} × ${c.h.toFixed(0)} mm</option>`).join("");
   $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`;
+  renderBien(m);
   fillMatOptions(); renderAll(); go(2);
 }
+// nhiều biển trong 1 file: tab Biển 1, Biển 2… (biển giống hệt nhau đã gộp, ghi số lượng)
+function renderBien(m) {
+  const bs = m.bien || [], nhieu = bs.length > 1 || (bs[0] && bs[0].qty > 1);
+  $("#bienTabs").hidden = $("#bienNote").hidden = !nhieu; if (!nhieu) return;
+  const tong = bs.reduce((t, b) => t + b.qty, 0), lam = bs.filter((b) => b.on).reduce((t, b) => t + b.qty, 0);
+  $("#bienNote").textContent = `File có ${tong} biển${bs.some((b) => b.qty > 1) ? " (có biển giống hệt nhau đã gộp, ghi số lượng)" : ""}. Bấm từng biển để kiểm tra — xuất 1 lần ra đủ ${lam} biển, file cắt xếp chung tấm.`;
+  $("#bienTabs").innerHTML = bs.map((b, i) => `<button data-b="${i}" class="${i === m.cur ? "on" : ""}${b.on ? "" : " off"}">Biển ${i + 1}<small>${b.w.toFixed(0)}×${b.h.toFixed(0)} · ${b.n} chi tiết</small>${b.qty > 1 ? `<span class="sl">×${b.qty}</span>` : ""}</button>`).join("") +
+    (bs.length > 1 ? `<label><input type="checkbox" id="bienOn"${bs[m.cur].on ? " checked" : ""}> Làm biển ${m.cur + 1}</label>` : "");
+  const on = $("#bienOn"); if (on) on.onchange = () => { bs[m.cur].on = on.checked; worker.postMessage({ type: "bienOn", idx: m.cur, on: on.checked }); renderBien(m); };
+}
+$("#bienTabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-b]"); if (!b || !A || +b.dataset.b === A.cur) return;
+  progTarget = 1; worker.postMessage({ type: "bien", idx: +b.dataset.b, assign: assignAll(), nenMat: $("#nenMat").value });
+});
 $("#plateSel").onchange = (e) => { if (+e.target.value < 0) return; progTarget = 1; worker.postMessage({ type: "plate", idx: +e.target.value, loai, kho, S }); };
 function matOpts() { return R ? R.matList(kho, loai) : []; }
 function fillMatOptions() {
@@ -440,7 +462,7 @@ function onBuilt(m) {
   $("#tp").src = URL.createObjectURL(m.thanhPham);
   $("#phieu").textContent = m.phieu.join("\n");
   renderFiles(m); renderPsx(m); saveHist(m);
-  $("#dl").disabled = false; $("#send").disabled = false; $("#dlMsg").textContent = `${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
+  $("#dl").disabled = false; $("#send").disabled = false; $("#dlMsg").textContent = `${m.nBien > 1 ? m.nBien + " biển · " : ""}${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
 }
 // Tải file: trang thường (GitHub Pages) dùng <a download>; khi chạy trong artifact claude.ai thì dùng capability "downloads".
 const inClaude = !!(window.claude && window.claude.use);
@@ -489,11 +511,12 @@ document.addEventListener("click", (ev) => {
 $("#back2").onclick = () => go(2);
 
 // ---------- phiếu sản xuất PNG ----------
-function printPng(blob, title) { // in qua iframe ẩn, ảnh vừa khổ A4
-  const url = URL.createObjectURL(blob), f = document.createElement("iframe");
+function printPng(blob, title) { // in qua iframe ẩn, mỗi ảnh vừa 1 trang A4 (phiếu nhiều biển: nhiều trang)
+  const urls = (Array.isArray(blob) ? blob : [blob]).map((b) => URL.createObjectURL(b)), f = document.createElement("iframe");
   f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"; document.body.appendChild(f);
-  f.srcdoc = `<!DOCTYPE html><title>${esc(title)}</title><style>@page{size:A4;margin:6mm}html,body{margin:0}img{width:100%;display:block}</style><img src="${url}">`;
-  f.onload = () => { const i = f.contentDocument.querySelector("img"); const go_ = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 2000); }; i.complete ? go_() : (i.onload = go_); };
+  f.srcdoc = `<!DOCTYPE html><title>${esc(title)}</title><style>@page{size:A4;margin:6mm}html,body{margin:0}img{width:100%;display:block;break-after:page}img:last-child{break-after:auto}</style>${urls.map((u) => `<img src="${u}">`).join("")}`;
+  f.onload = () => { const ims = [...f.contentDocument.querySelectorAll("img")]; const go_ = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); urls.forEach((u) => URL.revokeObjectURL(u)); }, 2000); };
+    Promise.all(ims.map((i) => (i.complete ? 0 : new Promise((r) => (i.onload = i.onerror = r))))).then(go_); };
 }
 let zoomBlob = null, zoomName = "";
 function showZoom(blob, title, name) { zoomBlob = blob; zoomName = name; $("#zoomT").textContent = title; $("#zoomI").src = URL.createObjectURL(blob); $("#zoom").style.maxWidth = "900px"; $("#zoom").showModal(); }
@@ -506,7 +529,7 @@ function renderPsx(m) {
   $("#psxI").src = URL.createObjectURL(m.phieuPng);
   $("#psxI").onclick = () => showZoom(m.phieuPng, "Phiếu sản xuất · " + curMa(), name);
   $("#psxDl").onclick = (e) => { e.stopPropagation(); saveBlob(name, m.phieuPng); };
-  $("#psxPr").onclick = (e) => { e.stopPropagation(); printPng(m.phieuPng, name); };
+  $("#psxPr").onclick = (e) => { e.stopPropagation(); printPng(m.phieuPages && m.phieuPages.length > 1 ? m.phieuPages : m.phieuPng, name); };
 }
 const curMa = () => $("#ma").value.trim() || "DON";
 
@@ -539,7 +562,7 @@ async function pushCloud(r, { phieu = false } = {}) {
 async function saveHist(m) {
   try {
     const ma = curMa(), old = (await DB.get(ma)) || (cloud[fbKey(ma)] ? { ...cloud[fbKey(ma)] } : null), wk = AU.worker();
-    const r = { ma, kh: $("#kh").value.trim(), loai, file: fileName, kho: A ? `${(A.PB[2] - A.PB[0]).toFixed(0)} × ${(A.PB[3] - A.PB[1]).toFixed(0)} mm` : "",
+    const r = { ma, kh: $("#kh").value.trim(), loai, file: fileName, kho: m.khoTxt || (A ? `${(A.PB[2] - A.PB[0]).toFixed(0)} × ${(A.PB[3] - A.PB[1]).toFixed(0)} mm` : ""),
       ngay: new Date().toISOString(), lan: ((old && old.lan) || 0) + 1, thumb: await thumbOf(m.thanhPham), phieu: m.phieuPng,
       nFile: m.sheets.length + m.prints.length * 2, xong: !!(old && xongOf(old)), by: wk ? wk.name : "", gui: (old && old.gui) || "", tao: (old && old.tao) || new Date().toISOString() };
     await DB.put(r);
@@ -754,7 +777,7 @@ function preAnalyse(f, lo) {
       const m = ev.data;
       if (m.type === "error") { clearTimeout(to); w.terminate(); no(new Error(m.msg)); }
       else if (m.type === "analysis") { clearTimeout(to); w.terminate();
-        ok({ thumb: await b2u(await thumbOf(m.png, 300, 0.75)), kho: `${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm`, n: m.els.length, at: new Date().toISOString() }); }
+        ok({ thumb: await b2u(await thumbOf(m.png, 300, 0.75)), kho: (m.bien && m.bien.length > 1 ? `${m.bien.reduce((t, b) => t + b.qty, 0)} biển: ` + m.bien.map((b) => `${b.w.toFixed(0)} × ${b.h.toFixed(0)}${b.qty > 1 ? " ×" + b.qty : ""}`).join(" + ") + " mm" : `${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm${m.bien && m.bien[0] && m.bien[0].qty > 1 ? " ×" + m.bien[0].qty : ""}`), n: m.bien && m.bien.length > 1 ? m.bien.reduce((t, b) => t + b.n, 0) : m.els.length, at: new Date().toISOString() }); }
     };
     const bytes = await f.arrayBuffer(); w.addEventListener("message", (ev) => { if (ev.data.type === "ready") w.postMessage({ type: "open", bytes, loai: lo || loai, kho, S }, [bytes]); }, { once: true });
   });
