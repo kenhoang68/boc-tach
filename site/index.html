@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bóc Tách Lớp Biển</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bàn làm việc xưởng — gọn, rõ, tin cậy
+   IDEA: tờ phiếu bóc tách đặt cạnh tấm biển, mỗi chi tiết một dòng
+   PICTURE: chính tấm biển của đơn, đánh số từng chi tiết
+   COLOUR/TYPE: xanh An Tâm #106030 + trắng, cam nhấn chi tiết đang chọn; Be Vietnam Pro
+   LAYOUT: 3 bước trên thanh đầu; biển trái, phiếu phải */
+:root{color-scheme:light dark;--bg:light-dark(#eef2ef,#0f1612);--card:light-dark(#fff,#18211b);--ink:light-dark(#17211b,#e7efe9);--mut:light-dark(#5b6b61,#9fb0a5);--line:light-dark(#dbe4de,#2a372e);--soft:light-dark(#f4f7f5,#1f2a23);--g:#106030;--gl:light-dark(#eef7f1,#16301f);--o:#e8741c;--ol:light-dark(#fff4ea,#3a2412);--p:light-dark(#5c3a9c,#c7b2f0);--pl:light-dark(#f5f0ff,#2a2140)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Be Vietnam Pro",system-ui,Segoe UI,Arial,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--o);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--g);margin:0 0 12px;display:flex;gap:8px;align-items:center}
+:root[data-theme=dark] h2{color:#7fd19c}
+.mut{color:var(--mut)}
+.btn{border:0;border-radius:9px;padding:11px 16px;font-weight:700;background:var(--g);color:#fff;min-height:44px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn2{border:1px solid var(--line);border-radius:9px;padding:9px 13px;font-weight:600;background:var(--card);min-height:40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--g);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
+.logo{width:36px;height:36px;border-radius:9px;background:#fff;color:var(--g);display:grid;place-items:center;font-weight:800}
+header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;font-weight:400;font-size:12px;opacity:.85}
+.steps{display:flex;gap:6px;align-items:center;margin-left:18px;flex-wrap:wrap}
+.st{padding:7px 13px;border-radius:20px;background:rgba(255,255,255,.12);color:#cfe6d6;font-weight:600;font-size:13px;border:0}
+.st.done{background:rgba(255,255,255,.22);color:#fff}.st.on{background:#fff;color:var(--g)}
+.hd-r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.hd-r button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:600}
+</style>
+<header>
+  <div class="logo">AT</div>
+  <h1>Bóc Tách Lớp Biển<small>An Tâm Decor · file cắt + file in từ thiết kế sale</small></h1>
+  <nav class="steps"><button class="st on" id="s1">1 · Tải file</button><span>›</span><button class="st" id="s2">2 · Gán nhóm chi tiết</button><span>›</span><button class="st" id="s3">3 · Xuất file</button></nav>
+  <div class="hd-r"><span id="donLbl"></span><button id="openSet">Cài đặt</button></div>
+</header>
+
+<style>
+main{max-width:1440px;margin:0 auto;padding:16px}
+.view{display:none}.view.on{display:block}
+#v1 .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+.drop{border:2px dashed #8fc1a0;border-radius:14px;background:var(--gl);min-height:300px;display:grid;place-items:center;text-align:center;padding:24px;transition:background .2s}
+.drop.over{background:var(--ol);border-color:var(--o)}
+.drop b{font-size:20px;color:var(--g)}
+:root[data-theme=dark] .drop b{color:#7fd19c}
+.drop p{margin:8px 0 0}
+label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px}
+.in{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--soft);font-size:16px;min-height:44px}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ty{border:1px solid var(--line);border-radius:10px;padding:11px 12px;text-align:left;background:var(--card);min-height:44px}
+.ty b{display:block}.ty small{color:var(--mut);font-size:12px}
+.ty.on{border-color:var(--g);background:var(--gl);box-shadow:inset 0 -3px 0 var(--g)}
+.prog{margin-top:14px;display:none}.prog.on{display:block}
+.bar{height:8px;background:var(--soft);border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--g);transition:width .3s}
+.tip{font-size:13px;color:var(--mut);line-height:1.55}
+.err{background:#fde8e8;color:#8b1a1a;border-radius:9px;padding:10px 12px;margin-top:12px;display:none}
+@media(max-width:860px){#v1 .grid{grid-template-columns:1fr}}
+</style>
+<main>
+<section class="view on" id="v1">
+  <div class="grid">
+    <div class="card">
+      <h2>Thiết kế từ sale</h2>
+      <div class="drop" id="drop">
+        <div><b>Kéo thả file thiết kế vào đây</b><p class="mut">File .ai (lưu kèm “Create PDF Compatible File”) hoặc .pdf · chữ không cần outline nếu font đã nhúng</p>
+        <p><button class="btn2" id="pick">Chọn file trên máy</button></p><input type="file" id="file" accept=".ai,.pdf" hidden></div>
+      </div>
+      <div class="prog" id="prog1"><div class="bar"><i id="bar1"></i></div><p class="mut" id="msg1"></p></div>
+      <div class="err" id="err1"></div>
+    </div>
+    <div class="card">
+      <h2>Đơn hàng</h2>
+      <label for="ma">Mã đơn (đặt tên file)</label><input class="in" id="ma" value="DON-01" autocomplete="off">
+      <label for="kh">Khách hàng</label><input class="in" id="kh" placeholder="Tên khách" autocomplete="off">
+      <label>Loại biển</label>
+      <div class="types" id="types"></div>
+      <p class="tip">App tự bỏ hiệu ứng mockup (bóng đổ, ánh kim, vân xước, ốc trang trí), giữ đúng font nhúng, lỗ vít luôn cách 2 mép góc 10mm. Mọi gán nhóm ở bước 2 anh đổi tay được.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+#v2 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,640px);gap:16px;align-items:start}
+.stage{position:relative;background:repeating-conic-gradient(var(--soft) 0 25%,var(--card) 0 50%) 0 0/18px 18px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stage canvas{display:block;width:100%;height:auto;cursor:pointer}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.box{background:var(--soft);border-radius:9px;padding:9px 11px;font-size:12px;color:var(--mut)}
+.box b,.box select{display:block;font-size:14px;color:var(--ink);margin-top:2px}
+.box select{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px;background:var(--card)}
+.bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:9px;padding:8px 10px;margin-bottom:10px;font-size:13px}
+.bulk select{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--card);max-width:190px}
+.tbl{max-height:62vh;overflow:auto;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;color:var(--mut);text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);font-weight:600;position:sticky;top:0;background:var(--card);z-index:1}
+td{padding:6px 5px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.sel td{background:var(--ol)}
+tr.off td{opacity:.5}
+.num{width:24px;height:24px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px}
+tr.sel .num{background:var(--o)}
+.nm{font-weight:600;font-size:13px;max-width:170px;overflow-wrap:anywhere}.nm small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--line);margin-right:4px;vertical-align:-1px}
+td select{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 6px;background:var(--card);font-size:12px}
+select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color:#8f6ad0;background:var(--pl)}select.g-panel{border-color:var(--g);background:var(--gl)}
+.ok{color:var(--g);font-size:11px;font-weight:600}
+:root[data-theme=dark] .ok{color:#7fd19c}
+.act{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.note{margin:0 0 8px;font-size:13px;color:var(--o);min-height:0}.note:empty{display:none}
+.rn{border:0;background:none;padding:0 4px;color:var(--mut);font-size:13px;min-height:0}.rn:hover{color:var(--g)}
+.nm input{width:100%;border:1px solid var(--o);border-radius:6px;padding:3px 6px;font-size:13px;font-weight:600;background:var(--card)}
+@media(max-width:1000px){#v2 .grid{grid-template-columns:1fr}.tbl{max-height:none}}
+</style>
+<section class="view" id="v2">
+  <div class="grid">
+    <div class="card">
+      <h2>Tấm biển <span class="mut" id="dims" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
+      <div class="stage"><canvas id="cv" width="900" height="600"></canvas></div>
+      <div class="legend"><span><i style="background:var(--o)"></i>Đang chọn</span><span><i style="background:var(--g)"></i>Chi tiết app tách được</span><span>Bấm vào chi tiết để chọn · giữ Shift chọn nhiều</span></div>
+      <div class="info">
+        <div class="box">Vật liệu nền<select id="nenMat"></select></div>
+        <div class="box">Viền biển<select id="plateSel"></select></div>
+        <div class="box" id="khoanBox">Lỗ vít<b id="loLbl"></b></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Gán nhóm cho từng chi tiết</h2>
+      <div class="bulk">Đã chọn <b id="nSel">0</b> →
+        <select id="bNhom"><option value="">Nhóm…</option></select>
+        <select id="bMat"><option value="">Vật liệu…</option></select>
+        <select id="bDem"><option value="">Đệm…</option></select>
+        <button class="btn2" id="bApply">Áp dụng</button><button class="btn2" id="bMerge" title="Gộp các chi tiết đang chọn thành 1">Gộp</button><button class="btn2" id="bSplit" title="Tách chi tiết đang chọn thành từng mảng rời (chi tiết đã gộp thì trả lại như cũ)">Tách</button><button class="btn2" id="bPlate" title="Lấy viền ngoài chi tiết đang chọn làm viền biển">Đặt làm viền biển</button>
+      </div>
+      <p class="note" id="note2"></p><div class="tbl"><table><thead><tr><th>#</th><th>Chi tiết</th><th>Nhóm</th><th>Vật liệu</th><th>Đệm·chân</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <div class="act"><button class="btn2" id="reset">Về mặc định theo loại biển</button><button class="btn" id="go" style="flex:1">Xuất file →</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#v3 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:16px;align-items:start}
+.sheets{display:grid;gap:14px}
+.sheet{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.sheet h3{margin:0;font-size:13px;padding:9px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sheet h3 span{font-weight:400;color:var(--mut)}
+.sheet img{display:block;max-width:100%;height:auto;background:#fff}
+.chk{background:repeating-conic-gradient(#e6e9e7 0 25%,#fff 0 50%) 0 0/14px 14px}.chk img{background:transparent}
+pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;background:var(--soft);border-radius:9px;padding:12px;max-height:46vh;overflow:auto;margin:0}
+.big{font-size:16px;width:100%;margin-top:12px}
+@media(max-width:1000px){#v3 .grid{grid-template-columns:1fr}}
+</style>
+<section class="view" id="v3">
+  <div class="grid">
+    <div class="card"><h2>Mô phỏng file cắt (đã xếp phôi)</h2><div class="prog" id="prog3"><div class="bar"><i id="bar3"></i></div><p class="mut" id="msg3"></p></div><div class="err" id="err3"></div><div class="sheets" id="sheets"></div></div>
+    <div class="card"><h2>Gói sản xuất</h2>
+      <div id="dlBox"><button class="btn big" id="dl" disabled>Tải gói .zip</button><p class="mut" id="dlMsg" style="font-size:13px"></p></div>
+      <h2 style="margin-top:16px">Phiếu bóc tách</h2><pre id="phieu">—</pre>
+      <div class="act"><button class="btn2" id="back2">← Sửa gán nhóm</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:14px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.dlg{padding:18px}.dlg h2{margin-bottom:8px}
+.kho{display:grid;gap:6px}.kr{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;gap:6px;align-items:center}
+.kr input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:7px;padding:2px;background:var(--card)}
+.kr input[type=text]{border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:var(--soft)}
+.params{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+.params label{margin:6px 0 2px}.params input{width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:var(--soft);font-size:15px}
+</style>
+<dialog id="dlg"><div class="dlg">
+  <h2>Kho mica màu</h2><p class="mut" style="margin:0 0 8px;font-size:13px">Màu chi tiết khớp màu kho thì cắt mica màu đó; không khớp thì cắt mica trắng rồi in UV.</p>
+  <div class="kho" id="kho"></div><button class="btn2" id="khoAdd" style="margin-top:8px">+ Thêm màu</button>
+  <h2 style="margin-top:16px">Thông số xưởng</h2><div class="params" id="params"></div>
+  <div class="act"><button class="btn2" id="setReset">Khôi phục mặc định</button><button class="btn" id="setClose" style="flex:1">Lưu</button></div>
+</div></dialog>
+
+<script type="module">
+{
+const R = await import("./app/rules.js").catch(() => null);
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const DEF_SET = { gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false, loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5 };
+const DEF_KHO = [{ ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" }, { ten: "Mica xanh lá", hex: "#4caf3c" }, { ten: "Mica trắng sữa", hex: "#ffffff" }];
+const LOAI = [["re", "Giá rẻ", "Nền alu in UV · số nổi mica"], ["trung_alu", "Trung ALU", "Đế · lót · nền alu · nổi"], ["trung_inox", "Trung INOX", "Nền INOX thủng · giữ lõi"], ["led", "Đèn LED", "Viền rỗng · dẫn đèn · chân sáng"]];
+const NHOM = [["noi", "Nổi"], ["panel", "Tấm nền phụ"], ["in", "In UV lên nền"], ["bo", "Bỏ qua"]];
+const S = Object.assign({}, DEF_SET, store.get("bt_set", {}));
+let kho = store.get("bt_kho", DEF_KHO);
+let loai = store.get("bt_loai", "trung_inox");
+let renaming = null;
+let A = null, els = [], sel = new Set(), img = null, view = { s: 1, ox: 0, oy: 0 }, fileName = "", built = null;
+
+// ---------- worker ----------
+const worker = new Worker(new URL("./app/worker.js", import.meta.url), { type: "module" });
+const progEl = (n) => ({ box: $("#prog" + n), bar: $("#bar" + n), msg: $("#msg" + n) });
+let progTarget = 1;
+worker.onmessage = (ev) => {
+  const m = ev.data;
+  if (m.type === "prog") { const p = progEl(progTarget); p.box.classList.add("on"); p.bar.style.width = Math.round(m.p * 100) + "%"; p.msg.textContent = m.msg; }
+  else if (m.type === "error") { const e = $("#err" + (progTarget === 3 ? 3 : 1)); e.style.display = "block"; e.textContent = "Lỗi: " + m.msg; progEl(progTarget).box.classList.remove("on"); }
+  else if (m.type === "analysis") onAnalysis(m);
+  else if (m.type === "assign") { for (const a of m.els) Object.assign(els.find((e) => e.id === a.id) || {}, a); A.nenMat = m.nenMat; fillMatOptions(); renderAll(); }
+  else if (m.type === "built") onBuilt(m);
+  else if (m.type === "note") note2(m.msg);
+};
+
+// ---------- bước 1 ----------
+$("#types").innerHTML = LOAI.map(([k, t, d]) => `<button class="ty${k === loai ? " on" : ""}" data-k="${k}"><b>${t}</b><small>${d}</small></button>`).join("");
+$("#types").onclick = (e) => { const b = e.target.closest(".ty"); if (!b) return; setLoai(b.dataset.k); };
+function setLoai(k) { loai = k; store.set("bt_loai", k); for (const b of document.querySelectorAll(".ty")) b.classList.toggle("on", b.dataset.k === k); if (A) worker.postMessage({ type: "defaults", loai, kho, S }); fillMatOptions(); }
+const drop = $("#drop");
+$("#pick").onclick = () => $("#file").click();
+$("#file").onchange = (e) => e.target.files[0] && openFile(e.target.files[0]);
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; f && openFile(f); };
+async function openFile(f) {
+  fileName = f.name; $("#err1").style.display = "none"; progTarget = 1;
+  if (!/\.(ai|pdf)$/i.test(f.name)) { $("#err1").style.display = "block"; $("#err1").textContent = "Cần file .ai hoặc .pdf (file .rar/.zip anh giải nén trước)."; return; }
+  const ma = $("#ma"); if (ma.value === "DON-01") ma.value = f.name.replace(/\.(ai|pdf)$/i, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24).toUpperCase();
+  const bytes = await f.arrayBuffer();
+  worker.postMessage({ type: "open", bytes, loai, kho, S }, [bytes]);
+}
+
+// ---------- bước 2 ----------
+function onAnalysis(m) {
+  A = m; els = m.els; sel = new Set(); renaming = null; note2(); progEl(1).box.classList.remove("on");
+  const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = URL.createObjectURL(m.png);
+  $("#dims").textContent = `· ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm · ${els.length} chi tiết · đã bỏ ${m.nImg} ảnh hiệu ứng`;
+  $("#plateSel").innerHTML = (m.plateIdx < 0 ? `<option value="-1" selected>Tự chọn · ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm</option>` : "") + m.plateCands.map((c, i) => `<option value="${i}"${i === m.plateIdx ? " selected" : ""}>${c.w.toFixed(0)} × ${c.h.toFixed(0)} mm</option>`).join("");
+  $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`;
+  fillMatOptions(); renderAll(); go(2);
+}
+$("#plateSel").onchange = (e) => { if (+e.target.value < 0) return; progTarget = 1; worker.postMessage({ type: "plate", idx: +e.target.value, loai, kho, S }); };
+function matOpts() { return R ? R.matList(kho, loai) : []; }
+function fillMatOptions() {
+  if (!R) return;
+  $("#nenMat").innerHTML = R.NEN_MAT.map((x) => `<option${A && A.nenMat === x ? " selected" : ""}>${esc(x)}</option>`).join("");
+  $("#bNhom").innerHTML = `<option value="">Nhóm…</option>` + NHOM.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+  $("#bMat").innerHTML = `<option value="">Vật liệu…</option>` + matOpts().map((x) => `<option>${esc(x)}</option>`).join("");
+  $("#bDem").innerHTML = `<option value="">Đệm…</option>` + demOpts().map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+  const LO = loai === "re" ? S.loRe : S.loTrung;
+  $("#khoanBox").innerHTML = loai === "re" ? `Lỗ vít<label style="margin:4px 0 0;color:var(--ink);font-size:13px"><input type="checkbox" id="kk"${S.khongKhoan ? " checked" : ""}> Dán băng dính, không khoan</label>` : `Lỗ vít<b>4 × Ø${LO} · cách 2 mép góc ${S.loCachMep}mm</b>`;
+  const kk = $("#kk"); if (kk) kk.onchange = () => { S.khongKhoan = kk.checked; store.set("bt_set", S); };
+}
+$("#nenMat").onchange = (e) => { if (A) A.nenMat = e.target.value; };
+const demOpts = () => [["", "—"], ["3", "3mm"], ["5", "5mm"], ["3+5", "3+5mm"], ["3+3", "3+3mm"]];
+function khoHas(mat) { return kho.some((k) => mat.startsWith(k.ten + " ")); }
+function renderAll() { renderTable(); draw(); }
+function renderTable() {
+  const mo = matOpts();
+  $("#tb").innerHTML = els.map((e) => {
+    const isOn = e.nhom === "noi" || e.nhom === "panel";
+    const kname = e.kind === "text" ? (e.isNumber ? "số nhà" : "chữ") : e.kind === "panel" ? "tấm nền phụ" : e.kind === "screw" ? "trang trí mockup" : e.multi ? "hình nhiều màu" : "hình";
+    return `<tr data-id="${e.id}" class="${sel.has(e.id) ? "sel" : ""}${e.nhom === "bo" ? " off" : ""}">
+      <td><span class="num">${e.id}</span></td>
+      <td class="nm">${renaming === e.id ? `<input data-rn="${e.id}" value="${esc(e.name)}" aria-label="Tên chi tiết">` : `${esc(e.name)}<button class="rn" data-rn-btn="${e.id}" title="Đổi tên" aria-label="Đổi tên">✎</button>`}<small><span class="sw" style="background:${e.rgb}"></span>${kname} · ${Math.round(e.a)} mm²</small></td>
+      <td><select data-f="nhom" class="g-${e.nhom}">${NHOM.map(([k, t]) => `<option value="${k}"${k === e.nhom ? " selected" : ""}>${t}</option>`).join("")}</select></td>
+      <td>${isOn ? `<select data-f="mat">${mo.map((x) => `<option${x === e.mat ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>${khoHas(e.mat) ? '<div class="ok">✓ có trong kho</div>' : ""}` : e.nhom === "in" ? '<span class="mut" style="font-size:12px">Màu + lót trắng</span>' : '<span class="mut">—</span>'}</td>
+      <td>${isOn && loai !== "re" ? `<select data-f="dem">${demOpts().map(([k, t]) => `<option value="${k}"${k === e.dem ? " selected" : ""}>${t}</option>`).join("")}</select>` : '<span class="mut">—</span>'}</td></tr>`;
+  }).join("");
+  $("#nSel").textContent = sel.size;
+}
+function endRename(inp, save) { const e = els.find((x) => x.id === +inp.dataset.rn); if (save && e && inp.value.trim()) e.name = inp.value.trim().slice(0, 80); renaming = null; renderTable(); }
+$("#tb").addEventListener("keydown", (ev) => { const t = ev.target; if (!t.dataset || !t.dataset.rn) return; if (ev.key === "Enter") endRename(t, true); else if (ev.key === "Escape") endRename(t, false); });
+$("#tb").addEventListener("focusout", (ev) => { const t = ev.target; if (t.dataset && t.dataset.rn && renaming === +t.dataset.rn) endRename(t, true); });
+$("#tb").onchange = (ev) => {
+  const t = ev.target; if (t.dataset.rn) return; const id = +t.closest("tr").dataset.id, e = els.find((x) => x.id === id), f = t.dataset.f;
+  e[f] = t.value;
+  if (f === "nhom" && (t.value === "noi" || t.value === "panel") && !e.mat) e.mat = matOpts()[0];
+  renderAll();
+};
+$("#tb").onclick = (ev) => {
+  const rb = ev.target.closest("[data-rn-btn]"); if (rb) { renaming = +rb.dataset.rnBtn; renderTable(); const i = document.querySelector(`[data-rn="${renaming}"]`); i && (i.focus(), i.select()); return; }
+  if (ev.target.closest("select,input")) return; const tr = ev.target.closest("tr"); if (!tr) return; toggle(+tr.dataset.id, ev.shiftKey || ev.ctrlKey || ev.metaKey); };
+function toggle(id, multi) { if (!multi) { const had = sel.has(id) && sel.size === 1; sel.clear(); if (!had) sel.add(id); } else sel.has(id) ? sel.delete(id) : sel.add(id); renderAll(); const tr = document.querySelector(`tr[data-id="${id}"]`); tr && tr.scrollIntoView({ block: "nearest" }); }
+$("#bApply").onclick = () => { const n = $("#bNhom").value, m = $("#bMat").value, d = $("#bDem").value; for (const e of els) if (sel.has(e.id)) { if (n) e.nhom = n; if (m) e.mat = m; if ($("#bDem").selectedIndex > 0) e.dem = d; if ((e.nhom === "noi" || e.nhom === "panel") && !e.mat) e.mat = matOpts()[0]; } renderAll(); };
+const assignAll = () => els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, name: e.name }));
+const note2 = (t) => { $("#note2").textContent = t || ""; };
+$("#bMerge").onclick = () => { if (sel.size < 2) return note2("Chọn từ 2 chi tiết trở lên để gộp (giữ Shift khi bấm)."); note2(); progTarget = 1; worker.postMessage({ type: "merge", ids: [...sel], assign: assignAll() }); };
+$("#bSplit").onclick = () => { if (!sel.size) return note2("Chọn chi tiết cần tách trước."); note2(); progTarget = 1; worker.postMessage({ type: "split", ids: [...sel], assign: assignAll() }); };
+$("#bPlate").onclick = () => { if (sel.size !== 1) return note2("Chọn đúng 1 chi tiết để đặt làm viền biển."); note2(); progTarget = 1; worker.postMessage({ type: "plateEl", id: [...sel][0], assign: assignAll(), loai, kho, S }); };
+$("#reset").onclick = () => worker.postMessage({ type: "defaults", loai, kho, S });
+
+// vẽ biển + khung chi tiết
+const cv = $("#cv"), cx = cv.getContext("2d");
+function draw() {
+  if (!A) return;
+  const box = cv.parentElement.clientWidth || 900, dpr = window.devicePixelRatio || 1;
+  const V = A.VB || A.PB, W = V[2] - V[0] + 8, H = V[3] - V[1] + 8, s = box / W;
+  cv.width = Math.round(box * dpr); cv.height = Math.round(H * s * dpr); cv.style.height = H * s + "px";
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, box, H * s);
+  view = { s, ox: V[0] - 4, oy: V[1] - 4 };
+  if (img) cx.drawImage(img, 0, 0, box, H * s);
+  const P = (x, y) => [(x - view.ox) * s, (y - view.oy) * s];
+  for (const e of els) {
+    const on = sel.has(e.id);
+    cx.beginPath(); for (const r of e.rings) r.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? cx.lineTo(a, b) : cx.moveTo(a, b); });
+    cx.closePath(); cx.lineWidth = on ? 2.5 : 1.2; cx.strokeStyle = e.nhom === "bo" ? "rgba(120,120,120,.6)" : on ? "#e8741c" : "#106030"; cx.stroke();
+    if (on) { cx.fillStyle = "rgba(232,116,28,.18)"; cx.fill("evenodd"); }
+  }
+  for (const e of els) { const [a, b] = P(e.b[0], e.b[1]); const on = sel.has(e.id);
+    cx.beginPath(); cx.arc(a, b, 10, 0, 7); cx.fillStyle = on ? "#e8741c" : e.nhom === "bo" ? "#8a8a8a" : "#106030"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "#fff"; cx.stroke();
+    cx.fillStyle = "#fff"; cx.font = "700 11px Be Vietnam Pro,system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText(e.id, a, b + 0.5); }
+}
+const inside = (rings, x, y) => { let c = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+cv.onclick = (ev) => {
+  const rc = cv.getBoundingClientRect(), x = (ev.clientX - rc.left) / view.s + view.ox, y = (ev.clientY - rc.top) / view.s + view.oy;
+  const hits = els.filter((e) => x >= e.b[0] - 1 && x <= e.b[2] + 1 && y >= e.b[1] - 1 && y <= e.b[3] + 1).sort((a, b) => a.a - b.a);
+  const hit = hits.find((e) => inside(e.rings, x, y)) || hits[0];
+  if (hit) toggle(hit.id, ev.shiftKey || ev.ctrlKey || ev.metaKey);
+};
+new ResizeObserver(() => draw()).observe(cv.parentElement);
+
+// ---------- bước 3 ----------
+$("#go").onclick = () => {
+  if (!A) return;
+  go(3); built = null; $("#dl").disabled = true; $("#sheets").innerHTML = ""; $("#phieu").textContent = "—"; $("#err3").style.display = "none"; progTarget = 3;
+  worker.postMessage({ type: "build", loai, kho, S, ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll() });
+};
+function onBuilt(m) {
+  progEl(3).box.classList.remove("on"); built = m;
+  $("#sheets").innerHTML = m.sheets.map((s, i) => `<div class="sheet"><h3>${esc(s.nhom)} · ${esc(s.mat)}<span>${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} dư x3` : ""}</span></h3><img id="sh${i}" alt="Xếp phôi ${esc(s.mat)}"></div>`).join("") +
+    m.prints.map((p, i) => `<div class="sheet"><h3>04_IN_UV · ${esc(p.ten)}<span>${p.W} × ${p.H} px · 300dpi · CMYK + trắng</span></h3><div class="chk"><img id="pr${i}" alt="Xem trước file in ${esc(p.ten)}"></div></div>`).join("") +
+    `<div class="sheet"><h3>Ảnh ghép thành phẩm<span>mô phỏng màu vật liệu</span></h3><img id="tp" alt="Ảnh ghép thành phẩm"></div>`;
+  m.sheets.forEach((s, i) => { $("#sh" + i).src = URL.createObjectURL(s.png); });
+  m.prints.forEach((p, i) => { $("#pr" + i).src = URL.createObjectURL(p.png); });
+  $("#tp").src = URL.createObjectURL(m.thanhPham);
+  $("#phieu").textContent = m.phieu.join("\n");
+  $("#dl").disabled = false; $("#dlMsg").textContent = `${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length} file in`;
+}
+// Tải file: trang thường (GitHub Pages) dùng <a download>; khi chạy trong artifact claude.ai thì dùng capability "downloads".
+const inClaude = !!(window.claude && window.claude.use);
+$("#dl").onclick = async () => {
+  if (!built) return;
+  const name = `${$("#ma").value.trim() || "DON"}_boc-tach.zip`;
+  if (!inClaude) {
+    const url = URL.createObjectURL(built.zip), a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $("#dlMsg").textContent = "Đã tải " + name; return;
+  }
+  let downloads = null; try { downloads = await window.claude.use("downloads"); } catch {}
+  if (!downloads) { $("#dlMsg").textContent = "Trang đang mở ở chế độ không cho tải file. Mở artifact trên claude.ai (trình duyệt máy tính) để tải."; return; }
+  try { await downloads.save({ filename: name, data: built.zip }); $("#dlMsg").textContent = "Đã gửi file " + name; }
+  catch (err) { $("#dlMsg").textContent = err && err.code === "declined" ? "Anh đã huỷ lưu file." : "Không lưu được: " + (err && (err.message || err.code)); }
+};
+$("#back2").onclick = () => go(2);
+
+// ---------- điều hướng ----------
+function go(n) { for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }
+$("#s1").onclick = () => go(1); $("#s2").onclick = () => A && go(2); $("#s3").onclick = () => built && go(3);
+
+// ---------- cài đặt ----------
+const PARAMS = [["gapLaser", "Khe phôi laser (mm)"], ["gapCNC", "Khe phôi CNC alu (mm)"], ["daoCNC", "Đường kính dao CNC (mm)"], ["sheetW", "Khổ rộng tấm xếp (mm)"], ["loCachMep", "Tâm lỗ vít cách mép (mm)"], ["loTrung", "Ø lỗ vít Trung/LED (mm)"], ["loRe", "Ø lỗ vít giá rẻ (mm)"], ["loiTo", "Lõi to cắt rời từ (mm²)"], ["nhoCanh", "Chi tiết nhỏ x3: cạnh < (mm)"], ["nhoDT", "Chi tiết nhỏ x3: diện tích < (mm²)"], ["vienLED", "Bản khung viền LED (mm)"], ["gopSat", "Nối mảnh sát nhau < (mm)"], ["thuMau", "In: màu thu vào (mm)"], ["thuTrang", "In: trắng thu thêm (mm)"], ["netDinhVi", "Nét định vị (mm)"], ["saiSoMau", "Sai số khớp màu kho"]];
+function renderSet() {
+  $("#kho").innerHTML = kho.map((k, i) => `<div class="kr"><input type="color" value="${esc(k.hex)}" data-i="${i}" data-f="hex" aria-label="Màu"><input type="text" value="${esc(k.ten)}" data-i="${i}" data-f="ten" aria-label="Tên"><button class="btn2" data-del="${i}" aria-label="Xoá">✕</button></div>`).join("");
+  $("#params").innerHTML = PARAMS.map(([k, t]) => `<div><label for="p_${k}">${t}</label><input id="p_${k}" type="number" step="any" value="${S[k]}" data-k="${k}"></div>`).join("");
+}
+$("#openSet").onclick = () => { renderSet(); $("#dlg").showModal(); };
+$("#kho").oninput = (e) => { const i = e.target.dataset.i; if (i != null) kho[i][e.target.dataset.f] = e.target.value; };
+$("#kho").onclick = (e) => { const d = e.target.dataset.del; if (d != null) { kho.splice(+d, 1); renderSet(); } };
+$("#khoAdd").onclick = () => { kho.push({ ten: "Mica màu mới", hex: "#3366cc" }); renderSet(); };
+$("#params").oninput = (e) => { const k = e.target.dataset.k; if (k) S[k] = parseFloat(e.target.value) || 0; };
+$("#setReset").onclick = () => { Object.assign(S, DEF_SET); kho = JSON.parse(JSON.stringify(DEF_KHO)); renderSet(); };
+$("#setClose").onclick = () => { store.set("bt_set", S); store.set("bt_kho", kho); $("#dlg").close(); fillMatOptions(); renderAll(); };
+fillMatOptions();
+}
+</script>
+</body>
+</html>

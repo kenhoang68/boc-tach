@@ -1,0 +1,24 @@
+{
+  "name": "boc-tach-lop-bien",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 8766",
+    "test": "node --expose-gc --test --test-concurrency=1 tests/*.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "clipper-lib": "^6.4.2",
+    "jszip": "^3.10.2",
+    "mupdf": "^1.28.6"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  }
+}
