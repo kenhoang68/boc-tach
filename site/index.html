@@ -188,6 +188,8 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
 .hc .ft{display:flex;gap:8px;padding:0 12px 12px}
 .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;background:var(--ol);color:var(--o)}
 .tag.ok{background:var(--gl);color:var(--gt)}
+.pr2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pr2h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:13px}.pr2h small{color:var(--mut);font-size:12px}.pr2h .dl1{margin-left:auto}
+@media(max-width:700px){.pr2{grid-template-columns:1fr}}
 .empty{color:var(--mut);padding:30px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 #zoom img{width:100%;display:block;margin:0 auto;background:#fff;border:1px solid var(--line)}
 pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;background:var(--soft);border-radius:9px;padding:12px;max-height:46vh;overflow:auto;margin:0}
@@ -243,7 +245,7 @@ const R = await import("./app/rules.js").catch(() => null);
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-const DEF_SET = { gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false, loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5 };
+const DEF_SET = { gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false, loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5 };
 const DEF_KHO = [{ ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" }, { ten: "Mica xanh lá", hex: "#4caf3c" }, { ten: "Mica trắng sữa", hex: "#ffffff" }];
 const LOAI = [["re", "Giá rẻ", "Nền alu in UV · số nổi mica"], ["trung_alu", "Trung ALU", "Đế · lót · nền alu · nổi"], ["trung_inox", "Trung INOX", "Nền INOX thủng · giữ lõi"], ["led", "Đèn LED", "Viền rỗng · dẫn đèn · chân sáng"]];
 const NHOM = [["noi", "Nổi"], ["panel", "Tấm nền phụ"], ["in", "In UV lên nền"], ["bo", "Bỏ qua"]];
@@ -392,14 +394,16 @@ $("#go").onclick = () => {
 function onBuilt(m) {
   progEl(3).box.classList.remove("on"); built = m;
   $("#sheets").innerHTML = m.sheets.map((s, i) => `<div class="sheet"><h3>${esc(s.nhom)} · ${esc(s.mat)}<span>${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} dư x3` : ""}</span><button class="dl1" data-path="${esc(s.path)}">Tải DXF</button></h3><img id="sh${i}" alt="Xếp phôi ${esc(s.mat)}"></div>`).join("") +
-    m.prints.map((p, i) => `<div class="sheet"><h3>04_IN_UV · ${esc(p.ten)}<span>${p.W} × ${p.H} px · 300dpi · CMYK + trắng</span><button class="dl1" data-path="${esc(p.path)}">Tải TIF</button></h3><div class="chk"><img id="pr${i}" alt="Xem trước file in ${esc(p.ten)}"></div></div>`).join("") +
+    m.prints.map((p, i) => `<div class="sheet"><h3>04_IN_UV · ${esc(p.ten)}<span>${p.W} × ${p.H} px · 300dpi · in viền đen trước, đặt mica, rồi in màu</span></h3>
+      <div class="pr2"><div><div class="pr2h"><b>① Viền đen định vị</b><small>K100 · không lót trắng</small><button class="dl1" data-path="${esc(p.vienPath)}">Tải TIF</button></div><div class="chk"><img id="pv${i}" alt="Viền đen định vị ${esc(p.ten)}"></div></div>
+      <div><div class="pr2h"><b>② In màu</b><small>CMYK + lót trắng</small><button class="dl1" data-path="${esc(p.path)}">Tải TIF</button></div><div class="chk"><img id="pr${i}" alt="Xem trước file in ${esc(p.ten)}"></div></div></div></div>`).join("") +
     `<div class="sheet"><h3>Ảnh ghép thành phẩm<span>mô phỏng màu vật liệu</span></h3><img id="tp" alt="Ảnh ghép thành phẩm"></div>`;
   m.sheets.forEach((s, i) => { $("#sh" + i).src = URL.createObjectURL(s.png); });
-  m.prints.forEach((p, i) => { $("#pr" + i).src = URL.createObjectURL(p.png); });
+  m.prints.forEach((p, i) => { $("#pr" + i).src = URL.createObjectURL(p.png); $("#pv" + i).src = URL.createObjectURL(p.vienPng); });
   $("#tp").src = URL.createObjectURL(m.thanhPham);
   $("#phieu").textContent = m.phieu.join("\n");
   renderFiles(m); renderPsx(m); saveHist(m);
-  $("#dl").disabled = false; $("#dlMsg").textContent = `${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length} file in`;
+  $("#dl").disabled = false; $("#dlMsg").textContent = `${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
 }
 // Tải file: trang thường (GitHub Pages) dùng <a download>; khi chạy trong artifact claude.ai thì dùng capability "downloads".
 const inClaude = !!(window.claude && window.claude.use);
@@ -420,7 +424,7 @@ $("#dl").onclick = () => { if (built) saveBlob(`${$("#ma").value.trim() || "DON"
 const MAY = { "01_LASER_MICA": "Máy laser · Mica", "02_CNC_ALU": "Máy CNC · Alu", "03_LASER_INOX": "Máy laser fiber · INOX", "04_IN_UV": "Máy in UV" };
 const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
 function renderFiles(m) {
-  const sheetOf = new Map(m.sheets.map((s) => [s.path, s])), printOf = new Map(m.prints.map((p) => [p.path, p]));
+  const sheetOf = new Map(m.sheets.map((s) => [s.path, s])), printOf = new Map(m.prints.map((p) => [p.path, p])), vienOf = new Map(m.prints.map((p) => [p.vienPath, p]));
   const groups = {};
   for (const f of m.files) { const k = f.path.includes("/") ? f.path.split("/")[0] : "_"; (groups[k] ||= []).push(f); }
   let h = "";
@@ -428,9 +432,9 @@ function renderFiles(m) {
     const fs = groups[k]; if (!fs) continue;
     h += `<div class="fg"><div class="fg-h"><span>${MAY[k]} <small>· ${fs.length} file</small></span>${fs.length > 1 ? `<button class="dl1" data-group="${k}">Tải cả nhóm</button>` : ""}</div>`;
     for (const f of fs) {
-      const s = sheetOf.get(f.path), p = printOf.get(f.path);
-      const ten = s ? s.mat : p ? p.ten : f.path.split("/").pop();
-      const sub = s ? `${s.n} phôi · khổ ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm` : p ? `${p.W}×${p.H}px · 300dpi` : "";
+      const s = sheetOf.get(f.path), v = vienOf.get(f.path), p = printOf.get(f.path) || v;
+      const ten = s ? s.mat : p ? `${p.ten} · ${v ? "① viền đen định vị" : "② in màu"}` : f.path.split("/").pop();
+      const sub = s ? `${s.n} phôi · khổ ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm` : p ? `${p.W}×${p.H}px · 300dpi${v ? " · không lót trắng" : " · CMYK + trắng"}` : "";
       h += `<div class="fr">${s ? `<i class="sw" style="background:${matCol(s.mat)}"></i>` : ""}<span>${esc(ten)}<small>${sub} · ${kb(f.size)}</small></span><button class="dl1" data-path="${esc(f.path)}">Tải</button></div>`;
     }
     h += "</div>";
@@ -484,7 +488,7 @@ async function saveHist(m) {
     const ma = curMa(), old = await DB.get(ma);
     await DB.put({ ma, kh: $("#kh").value.trim(), loai, file: fileName, kho: A ? `${(A.PB[2] - A.PB[0]).toFixed(0)} × ${(A.PB[3] - A.PB[1]).toFixed(0)} mm` : "",
       ngay: new Date().toISOString(), lan: ((old && old.lan) || 0) + 1, thumb: await thumbOf(m.thanhPham), phieu: m.phieuPng,
-      nFile: m.sheets.length + m.prints.length, xong: !!(old && xongOf(old)), tao: (old && old.tao) || new Date().toISOString() });
+      nFile: m.sheets.length + m.prints.length * 2, xong: !!(old && xongOf(old)), tao: (old && old.tao) || new Date().toISOString() });
   } catch (err) { console.warn("Không lưu được lịch sử", err); }
 }
 let hFilter = "all";
@@ -522,7 +526,7 @@ function go(n) { $("#v4").classList.toggle("on", n === 4); $("#openHist").style.
 $("#s1").onclick = () => go(1); $("#s2").onclick = () => A && go(2); $("#s3").onclick = () => built && go(3);
 
 // ---------- cài đặt ----------
-const PARAMS = [["gapLaser", "Khe phôi laser (mm)"], ["gapCNC", "Khe phôi CNC alu (mm)"], ["daoCNC", "Đường kính dao CNC (mm)"], ["sheetW", "Khổ rộng tấm xếp (mm)"], ["loCachMep", "Tâm lỗ vít cách mép (mm)"], ["loTrung", "Ø lỗ vít Trung/LED (mm)"], ["loRe", "Ø lỗ vít giá rẻ (mm)"], ["loiTo", "Lõi to cắt rời từ (mm²)"], ["nhoCanh", "Chi tiết nhỏ x3: cạnh < (mm)"], ["nhoDT", "Chi tiết nhỏ x3: diện tích < (mm²)"], ["vienLED", "Bản khung viền LED (mm)"], ["gopSat", "Nối mảnh sát nhau < (mm)"], ["thuMau", "In: màu thu vào (mm)"], ["thuTrang", "In: trắng thu thêm (mm)"], ["netDinhVi", "Nét định vị (mm)"], ["saiSoMau", "Sai số khớp màu kho"]];
+const PARAMS = [["gapLaser", "Khe phôi laser (mm)"], ["gapCNC", "Khe phôi CNC alu (mm)"], ["daoCNC", "Đường kính dao CNC (mm)"], ["sheetW", "Khổ rộng tấm xếp (mm)"], ["loCachMep", "Tâm lỗ vít cách mép (mm)"], ["loTrung", "Ø lỗ vít Trung/LED (mm)"], ["loRe", "Ø lỗ vít giá rẻ (mm)"], ["loiTo", "Lõi to cắt rời từ (mm²)"], ["nhoCanh", "Chi tiết nhỏ x3: cạnh < (mm)"], ["nhoDT", "Chi tiết nhỏ x3: diện tích < (mm²)"], ["vienLED", "Bản khung viền LED (mm)"], ["gopSat", "Nối mảnh sát nhau < (mm)"], ["thuMau", "In: màu thu vào (mm)"], ["thuTrang", "In: trắng thu thêm (mm)"], ["netDinhVi", "Nét định vị (mm)"], ["vienDen", "In: nét viền đen định vị (mm)"], ["saiSoMau", "Sai số khớp màu kho"]];
 function renderSet() {
   $("#kho").innerHTML = kho.map((k, i) => `<div class="kr"><input type="color" value="${esc(k.hex)}" data-i="${i}" data-f="hex" aria-label="Màu"><input type="text" value="${esc(k.ten)}" data-i="${i}" data-f="ten" aria-label="Tên"><button class="btn2" data-del="${i}" aria-label="Xoá">✕</button></div>`).join("");
   $("#ranhList").innerHTML = ranhList.map((r, i) => `<div class="kr"><span class="mut" style="font-size:12px;text-align:center">${r.w}×${r.h}</span><input type="text" value="${esc(r.ten)}" data-ri="${i}" aria-label="Tên mẫu rãnh"><button class="btn2" data-rdel="${i}" aria-label="Xoá mẫu">✕</button></div>`).join("") || '<p class="mut" style="margin:0">Chưa có mẫu rãnh.</p>';

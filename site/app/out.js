@@ -127,6 +127,28 @@ export function printTif(piece, items, { vungIn = null, vungTrang = null, lines 
   return { bytes: tiff(W, H, px), W, H, rgb, inMask, lnMask };
 }
 
+// File in viền đen định vị (đi kèm mỗi file in màu): cùng khung ảnh với file màu để trùng gốc toạ độ khi in,
+// nét K100 chạy sát mép trong đường cắt (cả lỗ/lòng trong), bề rộng w mm, KHÔNG lót trắng.
+// Cách dùng: in viền lên bàn/tấm lót -> đặt phôi mica đã cắt khớp viền -> in file màu cùng gốc.
+export function vienTif(piece, w = 0.5) {
+  const dpi = 300, res = 25.4 / dpi;
+  const b = G.bounds(piece);
+  const W = Math.ceil((b[2] - b[0]) / res), H = Math.ceil((b[3] - b[1]) / res);
+  const m = G.rasterize(G.diff(piece, G.offset(piece, -w, "miter")), b[0], b[1], res, W, H);
+  const px = new Uint8Array(W * H * 5);
+  for (let p = 0; p < W * H; p++) { if (m[p]) px[p * 5 + 3] = 255; px[p * 5 + 4] = 255; }
+  return { bytes: tiff(W, H, px), W, H, mask: m };
+}
+export function vienPreview(r, maxW = 900) {
+  const f = Math.max(1, Math.ceil(r.W / maxW)), w = Math.floor(r.W / f), h = Math.floor(r.H / f);
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { // lấy cả ô f×f để nét mảnh không mất khi thu nhỏ
+    let on = 0; for (let dy = 0; dy < f && !on; dy++) for (let dx = 0; dx < f; dx++) if (r.mask[(y * f + dy) * r.W + x * f + dx]) { on = 1; break; }
+    if (on) out[(y * w + x) * 4 + 3] = 255;
+  }
+  return { w, h, rgba: out };
+}
+
 // Ảnh xem trước file in (RGBA thu nhỏ): màu in đúng vùng in, nét định vị đen, ngoài vùng in trong suốt.
 export function printPreview(r, maxW = 900) {
   const f = Math.max(1, Math.ceil(r.W / maxW)), w = Math.floor(r.W / f), h = Math.floor(r.H / f);

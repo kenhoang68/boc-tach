@@ -149,11 +149,13 @@ self.onmessage = async (ev) => {
       for (const p of out.prints) {
         const cv = new OffscreenCanvas(p.prev.w, p.prev.h);
         cv.getContext("2d").putImageData(new ImageData(p.prev.rgba, p.prev.w, p.prev.h), 0, 0);
-        printPngs.push({ ten: p.ten, W: p.W, H: p.H, png: await cv.convertToBlob({ type: "image/png" }) });
+        const vc = new OffscreenCanvas(p.vienPrev.w, p.vienPrev.h);
+        vc.getContext("2d").putImageData(new ImageData(p.vienPrev.rgba, p.vienPrev.w, p.vienPrev.h), 0, 0);
+        printPngs.push({ ten: p.ten, W: p.W, H: p.H, png: await cv.convertToBlob({ type: "image/png" }), vienPath: p.vienPath, vienPng: await vc.convertToBlob({ type: "image/png" }) });
       }
       const tp = await renderThanhPham(m.loai, m.S);
       prog("Đang vẽ phiếu sản xuất…", 0.91);
-      const prs = printPngs.map((p) => Object.assign(p, { path: `04_IN_UV/${m.ma}_${p.ten}_CMYK-SpotTrang_300dpi.tif` }));
+      const prs = printPngs.map((p) => Object.assign(p, { path: `04_IN_UV/${m.ma}_${p.ten}_2-MAU_CMYK-SpotTrang_300dpi.tif` }));
       const phieuPng = await renderPhieuSX({ A, loai: m.loai, S: m.S, ma: m.ma, kh: m.kh, out, sheets: sheetPngs, prints: prs,
         ranh: m.loai === "led" && m.S.ranhMau ? m.S.ranhMau.ten : null, ngay: m.ngay });
       prog("Đang nén gói .zip…", 0.94);
@@ -161,7 +163,7 @@ self.onmessage = async (ev) => {
       const root = zip.folder(m.ma);
       for (const [n, d] of out.zipFiles) root.file(n, d);
       for (const s of sheetPngs) root.file(`xem-truoc/${m.ma}_${s.mat.replace(/\s+/g, "-").replace(/\+/g, "")}.png`, s.png);
-      for (const p of printPngs) root.file(`xem-truoc/${m.ma}_IN_${p.ten}.png`, p.png);
+      for (const p of printPngs) { root.file(`xem-truoc/${m.ma}_IN_${p.ten}.png`, p.png); root.file(`xem-truoc/${m.ma}_IN_${p.ten}_VIEN-DEN.png`, p.vienPng); }
       root.file(`xem-truoc/${m.ma}_thanh-pham.png`, tp);
       root.file(`${m.ma}_PHIEU-SAN-XUAT.png`, phieuPng);
       const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });

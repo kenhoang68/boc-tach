@@ -98,6 +98,18 @@ test("Loan · Trung ALU", { skip: !has("loan.ai") && "thiếu tests/fixtures/loa
     assert.deepEqual(p["NEN_in-len-tam"], [3950, 2953]);
     assert.deepEqual(p["CT1_in-len-tam"], [2519, 1400]);
   });
+  await t.test("mỗi file in màu có 1 file viền đen định vị: cùng khung, chỉ K, không lót trắng", () => {
+    for (const p of out.prints) {
+      const f = out.zipFiles.find(([n]) => n === p.vienPath); assert.ok(f, `thiếu viền đen ${p.ten}`);
+      const buf = Buffer.from(f[1]), ti = tiffInfo(buf);
+      assert.deepEqual([ti.W, ti.H], [p.W, p.H], "cùng khung với file màu");
+      assert.equal(ti.spp, 5);
+      const off = buf.length - ti.W * ti.H * 5; // dữ liệu ảnh nằm cuối file
+      let k = 0, other = 0, white = 0;
+      for (let i = off; i < buf.length; i += 5) { if (buf[i + 3]) k++; if (buf[i] || buf[i + 1] || buf[i + 2]) other++; if (buf[i + 4] !== 255) white++; }
+      assert.ok(k > 0, "có nét đen"); assert.equal(other, 0, "chỉ kênh K"); assert.equal(white, 0, "không lót trắng");
+    }
+  });
   await t.test("phôi alu cách 4mm", () => {
     for (const s of out.sheets.filter((s) => s.mat.startsWith("Alu"))) assert.equal(s.gap, 4);
   });

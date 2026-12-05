@@ -9,7 +9,7 @@ export const DEFAULT_KHO = [
 ];
 export const DEFAULT_SET = {
   gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false,
-  loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5,
+  loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5,
 };
 // Mẫu rãnh dây nguồn LED mặc định (từ file "mica trang sua .dxf" của xưởng): toạ độ mm tính từ tâm đế, Y hướng xuống.
 // Chữ U ngược 72×138 (lòng rãnh 5mm) + khe 40×6, đặt giữa đế.
@@ -370,8 +370,11 @@ export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
   }
   for (const p of prints) {
     await onProg(`Xuất file in ${p.ten}`, done / total);
-    const r = O.printTif(p.piece, p.items, p.opts);
-    zipFiles.push([`04_IN_UV/${maDon}_${p.ten}_CMYK-SpotTrang_300dpi.tif`, r.bytes]);
+    const v = O.vienTif(p.piece, S.vienDen ?? 0.5); // ① viền đen định vị đi kèm, cùng khung, in trước
+    p.vienPath = `04_IN_UV/${maDon}_${p.ten}_1-VIEN-DEN-dinh-vi_300dpi.tif`;
+    zipFiles.push([p.vienPath, v.bytes]); p.vienPrev = O.vienPreview(v);
+    const r = O.printTif(p.piece, p.items, p.opts); // ② in màu
+    zipFiles.push([`04_IN_UV/${maDon}_${p.ten}_2-MAU_CMYK-SpotTrang_300dpi.tif`, r.bytes]);
     p.W = r.W; p.H = r.H; p.prev = O.printPreview(r); done++;
   }
   // ---- phiếu ----
@@ -380,7 +383,8 @@ export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
   for (const e of A.els) L.push(`  #${e.id} ${e.name} → ${{ noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua" }[e.nhom]}${e.mat ? " · " + e.mat : ""}${e.dem ? " · đệm/chân " + e.dem + "mm" : ""}`);
   L.push("", "FILE CẮT:");
   for (const s of sheets) L.push(`  ${nhomOf(s.mat)}/${s.mat}: ${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} chi tiết nhỏ dư (x3)` : ""}`);
-  if (prints.length) { L.push("", "FILE IN UV (CMYK SWOP 300dpi + Spot Color 1 = trắng):"); for (const p of prints) L.push(`  ${p.ten}: ${p.W}×${p.H}px`); }
+  if (prints.length) { L.push("", "FILE IN UV (CMYK SWOP 300dpi + Spot Color 1 = trắng):"); for (const p of prints) L.push(`  ${p.ten}: ${p.W}×${p.H}px + file viền đen định vị (K100, không lót trắng, nét ${S.vienDen ?? 0.5}mm, cùng khung)`);
+    L.push("  Cách in: in file viền đen trước -> đặt mica đã cắt khớp viền -> in file màu cùng gốc toạ độ."); }
   if (loai === "led" && !ranhNote) L.push("", "LƯU Ý: đế LED không khoét rãnh dây nguồn.");
   zipFiles.push([`${maDon}_phieu-boc-tach.txt`, L.join("\r\n")]);
   return { zipFiles, sheets, prints, phieu: L, nen, thung };
