@@ -44,7 +44,7 @@ header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;
   <div class="logo">AT</div>
   <h1>Bóc Tách Lớp Biển<small>An Tâm Decor · file cắt + file in từ thiết kế sale</small></h1>
   <nav class="steps"><button class="st on" id="s1">1 · Tải file</button><span>›</span><button class="st" id="s2">2 · Gán nhóm chi tiết</button><span>›</span><button class="st" id="s3">3 · Xuất file</button></nav>
-  <div class="hd-r"><span id="donLbl"></span><button id="openSet">Cài đặt</button></div>
+  <div class="hd-r"><span id="donLbl"></span><button id="openHist">Lịch sử</button><button id="openSet">Cài đặt</button></div>
 </header>
 
 <style>
@@ -167,6 +167,29 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
 .dl1:hover{background:var(--g);color:#fff}
 .fg-h .dl1{background:var(--g);color:#fff;border-color:var(--g)}
 .sheet h3 .dl1{margin-left:auto}
+.psx{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center}
+.psx img{width:96px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:zoom-in}
+.psx .row{display:flex;gap:8px;flex-wrap:wrap}
+#v4 .hbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+#v4 .hbar input{flex:1;min-width:200px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:var(--soft);font-size:15px}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:8px 13px;font-weight:600;font-size:13px}
+.seg button.on{background:var(--g);color:#fff}
+.hgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.hc{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
+.hc.xong{border-color:var(--gt)}
+.hc .th{background:repeating-conic-gradient(var(--soft) 0 25%,var(--card) 0 50%) 0 0/14px 14px;aspect-ratio:4/3;display:grid;place-items:center;cursor:zoom-in}
+.hc .th img{max-width:100%;max-height:100%;display:block}
+.hc .bd{padding:10px 12px;display:grid;gap:6px;flex:1}
+.hc b{font-size:15px;overflow-wrap:anywhere}.hc small{color:var(--mut);font-size:12px;line-height:1.4}
+.hc .ck{display:flex;gap:14px;flex-wrap:wrap}
+.hc .ck label{display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:var(--ink);font-weight:600;cursor:pointer}
+.hc .ck input{width:18px;height:18px;accent-color:var(--g)}
+.hc .ft{display:flex;gap:8px;padding:0 12px 12px}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;background:var(--ol);color:var(--o)}
+.tag.ok{background:var(--gl);color:var(--gt)}
+.empty{color:var(--mut);padding:30px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+#zoom img{width:100%;display:block;margin:0 auto;background:#fff;border:1px solid var(--line)}
 pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;background:var(--soft);border-radius:9px;padding:12px;max-height:46vh;overflow:auto;margin:0}
 .big{font-size:16px;width:100%;margin-top:12px}
 @media(max-width:1000px){#v3 .grid{grid-template-columns:1fr}}
@@ -176,16 +199,27 @@ pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;backgrou
     <div class="card"><h2>Mô phỏng file cắt (đã xếp phôi)</h2><div class="prog" id="prog3"><div class="bar"><i id="bar3"></i></div><p class="mut" id="msg3"></p></div><div class="err" id="err3"></div><div class="sheets" id="sheets"></div></div>
     <div class="card"><h2>Gói sản xuất</h2>
       <div id="dlBox"><button class="btn big" id="dl" disabled>Tải tất cả (.zip)</button><p class="mut" id="dlMsg" style="font-size:13px"></p></div>
+      <h2 style="margin-top:16px">Phiếu sản xuất (in cho thợ)</h2>
+      <div class="psx" id="psx"><p class="mut" style="margin:0;font-size:13px">Xuất xong sẽ có phiếu PNG khổ A4: hình biển đánh số, bảng chi tiết và các bước có ô tích, chỗ ký tên.</p></div>
       <h2 style="margin-top:16px">Tải file theo máy</h2><div id="files"><p class="mut" style="margin:0;font-size:13px">Xuất xong sẽ hiện danh sách file cắt, chia theo máy và vật liệu.</p></div>
       <h2 style="margin-top:16px">Phiếu bóc tách</h2><pre id="phieu">—</pre>
       <div class="act"><button class="btn2" id="back2">← Sửa gán nhóm</button></div>
     </div>
   </div>
 </section>
+<section class="view" id="v4">
+  <div class="card">
+    <h2>Lịch sử xuất file <span class="mut" id="hcount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
+    <div class="hbar"><input id="hq" placeholder="Tìm mã đơn hoặc tên khách" aria-label="Tìm đơn"><div class="seg" id="hseg"><button data-f="all" class="on">Tất cả</button><button data-f="chua">Chưa xong</button><button data-f="xong">Đã xong</button></div></div>
+    <p class="mut" style="margin:0 0 12px;font-size:13px">Lưu trên máy này (trình duyệt này). Mỗi mã đơn một thẻ, xuất lại thì cập nhật ảnh và giữ ô đã tích.</p>
+    <div class="hgrid" id="hgrid"></div>
+  </div>
+</section>
 </main>
+<dialog id="zoom"><div class="dlg"><h2 id="zoomT"></h2><img id="zoomI" alt=""><div class="act"><button class="btn2" id="zoomDl">Tải PNG</button><button class="btn2" id="zoomPr">In phiếu</button><button class="btn" id="zoomX" style="flex:1">Đóng</button></div></div></dialog>
 
 <style>
-dialog{border:0;border-radius:14px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
+dialog{border:0;border-radius:14px;padding:0;max-width:640px;max-height:92vh;overflow:auto;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 .dlg{padding:18px}.dlg h2{margin-bottom:8px}
 .kho{display:grid;gap:6px}.kr{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;gap:6px;align-items:center}
@@ -351,9 +385,9 @@ new ResizeObserver(() => draw()).observe(cv.parentElement);
 // ---------- bước 3 ----------
 $("#go").onclick = () => {
   if (!A) return;
-  go(3); built = null; $("#dl").disabled = true; $("#sheets").innerHTML = ""; $("#files").innerHTML = ""; $("#phieu").textContent = "—"; $("#err3").style.display = "none"; progTarget = 3;
+  go(3); built = null; $("#dl").disabled = true; $("#sheets").innerHTML = ""; $("#files").innerHTML = ""; $("#psx").innerHTML = ""; $("#phieu").textContent = "—"; $("#err3").style.display = "none"; progTarget = 3;
   const SB = Object.assign({}, S, { ranhMau: loai === "led" && ranhChon >= 0 ? ranhList[ranhChon] : null });
-  worker.postMessage({ type: "build", loai, kho, S: SB, ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll() });
+  worker.postMessage({ type: "build", loai, kho, S: SB, kh: $("#kh").value.trim(), ngay: fmt(new Date().toISOString()), ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll() });
 };
 function onBuilt(m) {
   progEl(3).box.classList.remove("on"); built = m;
@@ -364,7 +398,7 @@ function onBuilt(m) {
   m.prints.forEach((p, i) => { $("#pr" + i).src = URL.createObjectURL(p.png); });
   $("#tp").src = URL.createObjectURL(m.thanhPham);
   $("#phieu").textContent = m.phieu.join("\n");
-  renderFiles(m);
+  renderFiles(m); renderPsx(m); saveHist(m);
   $("#dl").disabled = false; $("#dlMsg").textContent = `${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length} file in`;
 }
 // Tải file: trang thường (GitHub Pages) dùng <a download>; khi chạy trong artifact claude.ai thì dùng capability "downloads".
@@ -413,8 +447,77 @@ document.addEventListener("click", (ev) => {
 });
 $("#back2").onclick = () => go(2);
 
+// ---------- phiếu sản xuất PNG ----------
+function printPng(blob, title) { // in qua iframe ẩn, ảnh vừa khổ A4
+  const url = URL.createObjectURL(blob), f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"; document.body.appendChild(f);
+  f.srcdoc = `<!DOCTYPE html><title>${esc(title)}</title><style>@page{size:A4;margin:6mm}html,body{margin:0}img{width:100%;display:block}</style><img src="${url}">`;
+  f.onload = () => { const i = f.contentDocument.querySelector("img"); const go_ = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 2000); }; i.complete ? go_() : (i.onload = go_); };
+}
+let zoomBlob = null, zoomName = "";
+function showZoom(blob, title, name) { zoomBlob = blob; zoomName = name; $("#zoomT").textContent = title; $("#zoomI").src = URL.createObjectURL(blob); $("#zoom").style.maxWidth = "900px"; $("#zoom").showModal(); }
+$("#zoomX").onclick = () => $("#zoom").close();
+$("#zoomDl").onclick = () => zoomBlob && saveBlob(zoomName, zoomBlob);
+$("#zoomPr").onclick = () => zoomBlob && printPng(zoomBlob, zoomName);
+function renderPsx(m) {
+  const name = `${curMa()}_PHIEU-SAN-XUAT.png`;
+  $("#psx").innerHTML = `<img id="psxI" alt="Phiếu sản xuất"><div class="row"><button class="dl1" id="psxDl">Tải phiếu PNG</button><button class="dl1" id="psxPr">In phiếu</button></div>`;
+  $("#psxI").src = URL.createObjectURL(m.phieuPng);
+  $("#psxI").onclick = () => showZoom(m.phieuPng, "Phiếu sản xuất · " + curMa(), name);
+  $("#psxDl").onclick = (e) => { e.stopPropagation(); saveBlob(name, m.phieuPng); };
+  $("#psxPr").onclick = (e) => { e.stopPropagation(); printPng(m.phieuPng, name); };
+}
+const curMa = () => $("#ma").value.trim() || "DON";
+
+// ---------- lịch sử xuất file (IndexedDB) ----------
+const DB = { db: null,
+  async open() { if (this.db) return this.db; this.db = await new Promise((ok, no) => { const r = indexedDB.open("boc-tach", 1); r.onupgradeneeded = () => r.result.createObjectStore("lichsu", { keyPath: "ma" }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); return this.db; },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction("lichsu", mode), st = t.objectStore("lichsu"); const r = fn(st); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); },
+  get(ma) { return this.tx("readonly", (s) => s.get(ma)); }, put(v) { return this.tx("readwrite", (s) => s.put(v)); },
+  del(ma) { return this.tx("readwrite", (s) => s.delete(ma)); }, all() { return this.tx("readonly", (s) => s.getAll()); } };
+async function thumbOf(blob, w = 520) {
+  const bm = await createImageBitmap(blob), h = Math.round((bm.height * w) / bm.width), cv = new OffscreenCanvas(w, h);
+  cv.getContext("2d").drawImage(bm, 0, 0, w, h); return cv.convertToBlob({ type: "image/jpeg", quality: 0.82 });
+}
+async function saveHist(m) {
+  try {
+    const ma = curMa(), old = await DB.get(ma);
+    await DB.put({ ma, kh: $("#kh").value.trim(), loai, file: fileName, kho: A ? `${(A.PB[2] - A.PB[0]).toFixed(0)} × ${(A.PB[3] - A.PB[1]).toFixed(0)} mm` : "",
+      ngay: new Date().toISOString(), lan: ((old && old.lan) || 0) + 1, thumb: await thumbOf(m.thanhPham), phieu: m.phieuPng,
+      nFile: m.sheets.length + m.prints.length, daTK: !!(old && old.daTK), daBT: !!(old && old.daBT), tao: (old && old.tao) || new Date().toISOString() });
+  } catch (err) { console.warn("Không lưu được lịch sử", err); }
+}
+let hFilter = "all";
+const LOAI_TEN = Object.fromEntries(LOAI.map(([k, t]) => [k, t]));
+const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString("vi-VN") + " " + d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }); };
+async function renderHist() {
+  let list = []; try { list = await DB.all(); } catch {}
+  list.sort((a, b) => b.ngay.localeCompare(a.ngay));
+  const q = $("#hq").value.trim().toLowerCase(), xong = (r) => r.daTK && r.daBT;
+  const shown = list.filter((r) => (!q || (r.ma + " " + (r.kh || "")).toLowerCase().includes(q)) && (hFilter === "all" || (hFilter === "xong" ? xong(r) : !xong(r))));
+  $("#hcount").textContent = `· ${list.length} đơn · ${list.filter(xong).length} đã xong`;
+  if (!shown.length) { $("#hgrid").innerHTML = `<div class="empty">${list.length ? "Không có đơn nào khớp." : "Chưa có đơn nào. Xuất file ở bước 3 thì đơn sẽ hiện ở đây."}</div>`; return; }
+  $("#hgrid").innerHTML = shown.map((r) => `<div class="hc${xong(r) ? " xong" : ""}" data-ma="${esc(r.ma)}">
+    <div class="th" data-act="xem" title="Xem phiếu sản xuất"><img alt="Biển ${esc(r.ma)}" data-thumb="${esc(r.ma)}"></div>
+    <div class="bd"><div><span class="tag${xong(r) ? " ok" : ""}">${xong(r) ? "Đã xong" : "Chưa xong"}</span></div><b>${esc(r.ma)}</b>
+      <small>${esc(r.kh || "Chưa ghi tên khách")} · ${esc(LOAI_TEN[r.loai] || r.loai)} · ${esc(r.kho)}<br>Xuất ${fmt(r.ngay)}${r.lan > 1 ? ` · ${r.lan} lần` : ""} · ${r.nFile} file</small>
+      <div class="ck"><label><input type="checkbox" data-ck="daTK"${r.daTK ? " checked" : ""}>Đã thiết kế</label><label><input type="checkbox" data-ck="daBT"${r.daBT ? " checked" : ""}>Đã bóc tách</label></div></div>
+    <div class="ft"><button class="dl1" data-act="xem">Phiếu PNG</button><button class="dl1" data-act="in">In phiếu</button><button class="btn2" data-act="xoa" style="margin-left:auto;min-height:32px;padding:4px 10px;font-size:12px">Xoá</button></div></div>`).join("");
+  for (const r of shown) { const i = document.querySelector(`img[data-thumb="${CSS.escape(r.ma)}"]`); if (i) i.src = URL.createObjectURL(r.thumb); }
+}
+$("#hq").oninput = renderHist;
+$("#hseg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; hFilter = b.dataset.f; for (const x of $("#hseg").children) x.classList.toggle("on", x === b); renderHist(); };
+$("#hgrid").onchange = async (e) => { const k = e.target.dataset.ck; if (!k) return; const ma = e.target.closest(".hc").dataset.ma, r = await DB.get(ma); if (!r) return; r[k] = e.target.checked; await DB.put(r); renderHist(); };
+$("#hgrid").onclick = async (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return; const ma = b.closest(".hc").dataset.ma, r = await DB.get(ma); if (!r) return;
+  if (b.dataset.act === "xem") showZoom(r.phieu, "Phiếu sản xuất · " + r.ma, `${r.ma}_PHIEU-SAN-XUAT.png`);
+  else if (b.dataset.act === "in") printPng(r.phieu, `${r.ma}_PHIEU-SAN-XUAT.png`);
+  else if (b.dataset.act === "xoa" && confirm(`Xoá đơn ${r.ma} khỏi lịch sử? (không xoá được file đã tải về)`)) { await DB.del(ma); renderHist(); }
+};
+$("#openHist").onclick = () => { go(4); renderHist(); };
+
 // ---------- điều hướng ----------
-function go(n) { for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }
+function go(n) { $("#v4").classList.toggle("on", n === 4); $("#openHist").style.background = n === 4 ? "#fff" : ""; $("#openHist").style.color = n === 4 ? "var(--g)" : ""; for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", n < 4 && i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }
 $("#s1").onclick = () => go(1); $("#s2").onclick = () => A && go(2); $("#s3").onclick = () => built && go(3);
 
 // ---------- cài đặt ----------

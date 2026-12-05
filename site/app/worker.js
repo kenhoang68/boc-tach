@@ -5,6 +5,7 @@ import * as mupdf from "../lib/mupdf.js";
 import * as G from "./geom.js";
 import { capture, sampleShadeColors } from "./capture.js";
 import * as R from "./rules.js";
+import { renderPhieuSX } from "./phieusx.js";
 
 G.setClipper(self.ClipperLib);
 let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
@@ -151,6 +152,10 @@ self.onmessage = async (ev) => {
         printPngs.push({ ten: p.ten, W: p.W, H: p.H, png: await cv.convertToBlob({ type: "image/png" }) });
       }
       const tp = await renderThanhPham(m.loai, m.S);
+      prog("Đang vẽ phiếu sản xuất…", 0.91);
+      const prs = printPngs.map((p) => Object.assign(p, { path: `04_IN_UV/${m.ma}_${p.ten}_CMYK-SpotTrang_300dpi.tif` }));
+      const phieuPng = await renderPhieuSX({ A, loai: m.loai, S: m.S, ma: m.ma, kh: m.kh, out, sheets: sheetPngs, prints: prs,
+        ranh: m.loai === "led" && m.S.ranhMau ? m.S.ranhMau.ten : null, ngay: m.ngay });
       prog("Đang nén gói .zip…", 0.94);
       const zip = new self.JSZip();
       const root = zip.folder(m.ma);
@@ -158,10 +163,11 @@ self.onmessage = async (ev) => {
       for (const s of sheetPngs) root.file(`xem-truoc/${m.ma}_${s.mat.replace(/\s+/g, "-").replace(/\+/g, "")}.png`, s.png);
       for (const p of printPngs) root.file(`xem-truoc/${m.ma}_IN_${p.ten}.png`, p.png);
       root.file(`xem-truoc/${m.ma}_thanh-pham.png`, tp);
+      root.file(`${m.ma}_PHIEU-SAN-XUAT.png`, phieuPng);
       const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
       lastFiles = out.zipFiles; lastMa = m.ma;
       const files = out.zipFiles.map(([n, d]) => ({ path: n, size: typeof d === "string" ? d.length : d.byteLength }));
-      post("built", { zip: blob, sheets: sheetPngs, phieu: out.phieu, prints: printPngs.map((p) => Object.assign(p, { path: `04_IN_UV/${m.ma}_${p.ten}_CMYK-SpotTrang_300dpi.tif` })), thanhPham: tp, files });
+      post("built", { zip: blob, sheets: sheetPngs, phieu: out.phieu, prints: prs, thanhPham: tp, phieuPng, files });
     }
   } catch (err) {
     post("error", { msg: String(err && err.message || err) });

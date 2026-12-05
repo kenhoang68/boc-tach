@@ -1,0 +1,125 @@
+// Phiếu sản xuất in cho thợ (PNG khổ A4 dọc, 200dpi): hình biển đánh số chi tiết, bảng chi tiết có ô tích,
+// các bước theo máy có ô tích, thứ tự lắp lớp, lưu ý, ô ký tên. Vẽ bằng OffscreenCanvas trong Web Worker.
+import * as G from "./geom.js";
+import * as R from "./rules.js";
+
+const W = 1654, M = 70, GREEN = "#106030", INK = "#17211b", MUT = "#5b6b61", LINE = "#c9d6cd", SOFT = "#eef5f0";
+const FONT = (w, px) => `${w} ${px}px "Segoe UI", "Be Vietnam Pro", Arial, sans-serif`;
+const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua" };
+const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_INOX": "Laser fiber INOX", "04_IN_UV": "In UV" };
+
+function lopLap(loai, A, S, ranh) { // thứ tự lắp từ dưới lên
+  const nen = A.nenMat;
+  if (loai === "re") return [`Nền ${nen} (CNC cắt trước)`, "In UV lên nền (có lót trắng)", "Dán số nổi mica"];
+  if (loai === "led") return [`Đế mica trắng sữa 2mm${ranh ? ` (khoét ${ranh})` : ""}`, `Khung viền mica cháo 3mm rỗng ${S.vienLED}mm`, "Dẫn đèn mica cháo 3mm", `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"];
+  return ["Đế mica trắng sữa 2mm", "Lót mica trong 3mm", `Nền ${nen}`, "Tấm nền phụ + đệm", "Chi tiết nổi + đệm mica trong"];
+}
+
+// cắt chữ cho vừa bề rộng
+function fit(c, s, w) {
+  if (c.measureText(s).width <= w) return s;
+  while (s.length > 1 && c.measureText(s + "…").width > w) s = s.slice(0, -1);
+  return s + "…";
+}
+function box(c, x, y, sz) { c.lineWidth = 2.5; c.strokeStyle = INK; c.strokeRect(x, y, sz, sz); }
+
+export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, ranh, ngay }) {
+  const used = A.els.filter((e) => e.kind !== "screw" || e.nhom !== "bo");
+  // ---- ước lượng chiều cao các phần ----
+  const PB = A.PB, pw = PB[2] - PB[0], ph = PB[3] - PB[1];
+  const imgW = W - 2 * M; let imgH = Math.min(720, (imgW * ph) / pw);
+  const rowH = used.length > 16 ? 34 : 40, fs = used.length > 16 ? 20 : 23, stH = 42;
+  const steps = [];
+  const ORD = ["01_LASER_MICA", "03_LASER_INOX", "02_CNC_ALU"];
+  for (const s of [...sheets].sort((a, b) => ORD.indexOf(a.nhom) - ORD.indexOf(b.nhom))) steps.push([MAY[s.nhom] || s.nhom, `${s.mat} — ${s.n} phôi${s.du ? ` (gồm ${s.du} dư x3)` : ""} · khổ ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm · cách ${s.gap}mm`]);
+  for (const p of prints) steps.push(["In UV", `${p.ten} — ${p.W}×${p.H}px 300dpi (CMYK + trắng)`]);
+  const coLo = !(loai === "re" && S.khongKhoan);
+  steps.push(["Khoan/đục", coLo ? `4 lỗ vít Ø${loai === "re" ? S.loRe : S.loTrung}, tâm cách 2 mép góc ${S.loCachMep}mm (đã có trong file cắt)` : "Không khoan — dán băng dính"]);
+  steps.push(["Lắp ráp", "Lắp lớp theo thứ tự bên dưới, dán chi tiết đúng số trên hình"]);
+  steps.push(["KCS", "Kiểm tra đủ chi tiết, đúng màu, đúng chân/đệm, không bong keo"]);
+  const lop = lopLap(loai, A, S, ranh);
+  const notes = out.phieu.slice(4, out.phieu.indexOf("")).filter((l) => l.trim()); // nối lõi, rãnh, cảnh báo
+  // khớp đúng từng bước vẽ bên dưới (đầu 200, ảnh, bảng, bước, lắp, lưu ý, ký tên 160 + lề M)
+  const rest = Math.ceil(200 + 50 + 40 + rowH * (used.length + 1) + 50 + 40 + steps.length * stH + 30 + 40 + Math.ceil(lop.length / 2) * 40 + 30 + (notes.length ? 40 + notes.length * 60 : 0) + 160 + M);
+  if (rest + imgH > 2339) imgH = Math.max(320, 2339 - rest); // ưu tiên vừa 1 trang A4
+  const sc = Math.min(imgW / pw, imgH / ph), H = Math.max(2339, rest + imgH);
+  imgH = ph * sc;
+
+  const cv = new OffscreenCanvas(W, H), c = cv.getContext("2d");
+  c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.textBaseline = "middle";
+  // ---- đầu phiếu ----
+  c.fillStyle = GREEN; c.fillRect(0, 0, W, 170);
+  c.fillStyle = "#fff"; c.font = FONT(800, 46); c.textAlign = "left"; c.fillText("PHIẾU SẢN XUẤT BIỂN", M, 62);
+  c.font = FONT(500, 26); c.fillText(fit(c, `Khách: ${kh || "—"}   ·   ${R.LOAI[loai]}   ·   Khổ ${pw.toFixed(0)} × ${ph.toFixed(0)} mm   ·   ${ngay}`, W - 2 * M - 520), M, 122);
+  c.textAlign = "right"; c.font = FONT(800, 44); c.fillText(fit(c, ma, 560), W - M, 62);
+  c.font = FONT(500, 24); c.fillText("An Tâm Decor · Bóc Tách Lớp Biển", W - M, 122);
+  let y = 170 + 30;
+  // ---- hình biển đánh số ----
+  const ox = M + (imgW - pw * sc) / 2, oy = y;
+  const P = (q) => [ox + (q.X / G.SC - PB[0]) * sc, oy + (q.Y / G.SC - PB[1]) * sc];
+  const path = (g) => { const p = new Path2D(); for (const r of g) { r.forEach((q, i) => { const [x, yy] = P(q); i ? p.lineTo(x, yy) : p.moveTo(x, yy); }); p.closePath(); } return p; };
+  c.fillStyle = A.plateRgb || "#d9dcd8"; c.fill(path(A.plate), "evenodd"); c.lineWidth = 2; c.strokeStyle = "#888"; c.stroke(path(A.plate));
+  for (const e of A.els) for (const p of e.parts) { c.fillStyle = R.toHex(p.rgb); c.fill(path(p.g), "evenodd"); }
+  for (const e of A.els) { c.lineWidth = 2; c.strokeStyle = e.nhom === "bo" ? "rgba(120,120,120,.5)" : "rgba(16,96,48,.9)"; c.stroke(path(e.g)); }
+  for (const e of A.els) {
+    const x = ox + (e.b[0] - PB[0]) * sc, yy = oy + (e.b[1] - PB[1]) * sc, r = 19;
+    c.beginPath(); c.arc(x, yy, r, 0, 7); c.fillStyle = e.nhom === "bo" ? "#8a8a8a" : GREEN; c.fill(); c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke();
+    c.fillStyle = "#fff"; c.font = FONT(800, 20); c.textAlign = "center"; c.fillText(String(e.id), x, yy + 1);
+  }
+  y += imgH + 50;
+  // ---- bảng chi tiết ----
+  const h2 = (t) => { c.fillStyle = GREEN; c.font = FONT(800, 28); c.textAlign = "left"; c.fillText(t, M, y); y += 40; };
+  h2("CHI TIẾT (tích ✓ khi cắt/làm xong)");
+  const cols = [[M, 54, ""], [M + 54, 60, "#"], [M + 114, 470, "Chi tiết"], [M + 584, 210, "Nhóm"], [M + 794, 470, "Vật liệu"], [M + 1264, 250, "Đệm / chân"]];
+  c.fillStyle = SOFT; c.fillRect(M, y - rowH / 2, W - 2 * M, rowH);
+  c.fillStyle = MUT; c.font = FONT(700, fs - 2); c.textAlign = "left";
+  for (const [x, , t] of cols) c.fillText(t, x + 8, y);
+  y += rowH;
+  for (const e of used) {
+    const off = e.nhom === "bo";
+    c.strokeStyle = LINE; c.lineWidth = 1; c.beginPath(); c.moveTo(M, y - rowH / 2); c.lineTo(W - M, y - rowH / 2); c.stroke();
+    if (!off) box(c, M + 14, y - 13, 26);
+    c.fillStyle = off ? "#9aa" : INK; c.font = FONT(800, fs); c.fillText(String(e.id), cols[1][0] + 8, y);
+    c.font = FONT(600, fs); c.fillText(fit(c, e.name, cols[2][1] - 16), cols[2][0] + 8, y);
+    c.font = FONT(500, fs); c.fillText(NHOM[e.nhom] || e.nhom, cols[3][0] + 8, y);
+    c.fillText(fit(c, e.nhom === "in" ? "In màu + lót trắng" : e.mat || "—", cols[4][1] - 16), cols[4][0] + 8, y);
+    c.fillText(e.dem ? (loai === "led" ? `Chân ${e.dem}mm` : `Đệm ${e.dem}mm`) : "—", cols[5][0] + 8, y);
+    y += rowH;
+  }
+  c.strokeStyle = LINE; c.beginPath(); c.moveTo(M, y - rowH / 2); c.lineTo(W - M, y - rowH / 2); c.stroke();
+  y += 50;
+  // ---- các bước theo máy ----
+  h2("CÁC BƯỚC SẢN XUẤT");
+  for (const [may, t] of steps) {
+    box(c, M + 6, y - 14, 28);
+    c.fillStyle = GREEN; c.font = FONT(800, 23); c.textAlign = "left"; c.fillText(may, M + 52, y);
+    c.fillStyle = INK; c.font = FONT(500, 23); c.fillText(fit(c, t, W - 2 * M - 300), M + 300, y);
+    y += stH;
+  }
+  y += 30;
+  // ---- thứ tự lắp lớp ----
+  h2("THỨ TỰ LẮP (từ dưới lên)");
+  c.font = FONT(500, 23);
+  lop.forEach((t, i) => { const col = i % 2, x = M + col * ((W - 2 * M) / 2); c.fillStyle = INK; c.fillText(fit(c, `${i + 1}. ${t}`, (W - 2 * M) / 2 - 20), x + 6, y + Math.floor(i / 2) * 40); });
+  y += Math.ceil(lop.length / 2) * 40 + 30;
+  // ---- lưu ý ----
+  if (notes.length) {
+    h2("LƯU Ý");
+    c.font = FONT(500, 21); c.fillStyle = INK;
+    for (const n of notes) { // xuống dòng tối đa 2 dòng
+      const words = n.trim().split(" "); let line = "", lines = [];
+      for (const w of words) { const t = line ? line + " " + w : w; if (c.measureText(t).width > W - 2 * M - 20) { lines.push(line); line = w; } else line = t; }
+      lines.push(line); lines = lines.slice(0, 2);
+      lines.forEach((l, k) => c.fillText((k ? "   " : "• ") + l, M + 6, y + k * 28)); y += 60;
+    }
+  }
+  // ---- ký tên ----
+  y = Math.max(y + 10, H - M - 150);
+  const sig = ["Người bóc tách", "Thợ cắt", "Thợ lắp", "KCS"], sw = (W - 2 * M - 3 * 24) / 4;
+  sig.forEach((t, i) => {
+    const x = M + i * (sw + 24); c.strokeStyle = LINE; c.lineWidth = 2; c.strokeRect(x, y, sw, 140);
+    c.fillStyle = MUT; c.font = FONT(700, 22); c.textAlign = "center"; c.fillText(t, x + sw / 2, y + 30);
+    c.font = FONT(400, 18); c.fillText("Ký, ghi ngày", x + sw / 2, y + 122);
+  });
+  return await cv.convertToBlob({ type: "image/png" });
+}
