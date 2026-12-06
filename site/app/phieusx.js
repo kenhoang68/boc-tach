@@ -33,7 +33,7 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
   const ORD = ["01_LASER_MICA", "03_LASER_INOX", "02_CNC_ALU"];
   if (tag) steps.push(["File cắt", `Chung cả đơn — cắt 1 lần cho mọi biển, chi tiết biển này đánh dấu ${tag}`]);
   for (const s of [...sheets].sort((a, b) => ORD.indexOf(a.nhom) - ORD.indexOf(b.nhom))) if (!tag || s.gom.some((g) => g.startsWith(tag))) steps.push([MAY[s.nhom] || s.nhom, `${s.mat} — ${tag ? `cả tấm ${s.n} phôi (có chi tiết biển này)` : `${s.n} phôi`}${s.du ? ` (gồm ${s.du} dư x3)` : ""} · khổ ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm · ${s.khe || `cách ${s.gap}mm`}`]);
-  for (const p of prints) steps.push(["In UV", `${p.ten}: ① in viền đen → đặt mica khớp viền → ② in màu (cùng gốc)`]);
+  for (const p of prints) steps.push(["In UV", `${p.ten}${p.gom ? ` (gộp ${p.gom.length} phôi)` : ""}: ① in viền đen → đặt mica khớp viền → ② in màu (cùng gốc)`]);
   const coLo = !(loai === "re" && S.khongKhoan);
   steps.push(["Khoan/đục", coLo ? `4 lỗ vít Ø${loai === "re" ? S.loRe : S.loTrung}, tâm cách 2 mép góc ${S.loCachMep}mm (đã có trong file cắt)` : "Không khoan — dán băng dính"]);
   steps.push(["Lắp ráp", "Lắp lớp theo thứ tự bên dưới, dán chi tiết đúng số trên hình"]);

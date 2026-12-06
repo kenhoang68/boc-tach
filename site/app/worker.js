@@ -199,7 +199,7 @@ self.onmessage = async (ev) => {
         cv.getContext("2d").putImageData(new ImageData(p.prev.rgba, p.prev.w, p.prev.h), 0, 0);
         const vc = new OffscreenCanvas(p.vienPrev.w, p.vienPrev.h);
         vc.getContext("2d").putImageData(new ImageData(p.vienPrev.rgba, p.vienPrev.w, p.vienPrev.h), 0, 0);
-        printPngs.push({ ten: p.ten, W: p.W, H: p.H, png: await cv.convertToBlob({ type: "image/png" }), vienPath: p.vienPath, vienPng: await vc.convertToBlob({ type: "image/png" }) });
+        printPngs.push({ ten: p.ten, mat: p.mat, gom: p.gom, W: p.W, H: p.H, png: await cv.convertToBlob({ type: "image/png" }), vienPath: p.vienPath, vienPng: await vc.convertToBlob({ type: "image/png" }) });
       }
       const tp = nhieu ? await ghepNgang(await Promise.all(lam.map((b) => renderThanhPham(m.loai, m.S, b.A))), lam.map((b, i) => `Biển ${i + 1}${b.qty > 1 ? " ×" + b.qty : ""}`)) : await renderThanhPham(m.loai, m.S, lam[0].A);
       prog("Đang vẽ phiếu sản xuất…", 0.91);
@@ -210,7 +210,7 @@ self.onmessage = async (ev) => {
       for (const [i, b] of out.bien.entries()) {
         const tag = `B${i + 1}-`;
         phieuPages.push(await renderPhieuSX({ A: b.A, loai: m.loai, S: m.S, ma: m.ma, kh: m.kh, out, ranh, ngay: m.ngay,
-          sheets: sheetPngs, prints: nhieu ? prs.filter((p) => p.ten.startsWith(tag)) : prs,
+          sheets: sheetPngs, prints: nhieu ? prs.filter((p) => p.ten.startsWith(tag) || (p.gom || []).some((n) => n.startsWith(tag))) : prs,
           ...(nhieu ? { notes: b.notes, bienLbl: `Biển ${i + 1}/${out.bien.length}${b.qty > 1 ? ` · SL ${b.qty}` : ""}`, tag } : {}) }));
       }
       const phieuPng = phieuPages.length > 1 ? await ghepDoc(phieuPages) : phieuPages[0];

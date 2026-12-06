@@ -32,7 +32,11 @@ test("2 biển khác nhau trên 1 artboard → 2 biển, xuất chung 1 gói B1/
   assert.ok(nen.gom.includes("B1-NEN") && nen.gom.includes("B2-NEN"), "2 tấm nền xếp chung 1 file cắt");
   const names = out.zipFiles.map(([n]) => n);
   assert.equal(names.filter((n) => n.endsWith(".dxf")).length, new Set(names.filter((n) => n.endsWith(".dxf"))).size, "không trùng tên file");
-  assert.ok(out.prints.some((p) => p.ten.startsWith("B1-")) && out.prints.some((p) => p.ten.startsWith("B2-")));
+  // 2 tấm nền cùng vật liệu → gộp 1 file in (xếp dọc vì 2 × 350 + khe > khổ bàn in 600mm)
+  const gop = out.prints.filter((p) => p.gom); assert.equal(gop.length, 1, out.prints.map((p) => p.ten).join(", "));
+  assert.deepEqual(gop[0].gom.sort(), ["B1-NEN_in-len-tam", "B2-NEN_in-len-tam"]);
+  const mm = (px) => px * 25.4 / 300; assert.ok(Math.abs(mm(gop[0].W) - 350) < 1 && Math.abs(mm(gop[0].H) - 510) < 1, `${mm(gop[0].W)}×${mm(gop[0].H)}`);
+  assert.ok(names.some((n) => n.includes("IN-GOP_") && n.includes("1-VIEN-DEN")), "có viền đen định vị cho file gộp");
   assert.match(out.phieu[1], /Đơn có 2 biển/);
   assert.ok(out.phieu.some((l) => l.startsWith("BIỂN 1")) && out.phieu.some((l) => l.startsWith("BIỂN 2")));
 });
