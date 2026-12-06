@@ -10,6 +10,8 @@ import * as V from "./vay.js";
 import * as Q from "./qr.js";
 import * as O from "./out.js";
 import { xep, xepCat } from "./xep.js";
+import { lamNetPdf } from "./lamnet.js";
+import { moAI } from "./ai.js";
 
 G.setClipper(self.ClipperLib);
 let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
@@ -102,6 +104,13 @@ self.onmessage = async (ev) => {
       const opt = { ...V.VAY_SET, ...(m.vay || {}) };
       vay = { opt, pt: V.vayPhanTich(mupdf, cap, opt), dpiGoc: V.dpiGoc(cap), dpiAnh: V.dpiAnh(cap) };
       await sendVay();
+    } else if (m.type === "lamNet") { // làm nét mọi ảnh mờ trong phần in (logo + hình vẽ/chibi) rồi gửi file mới về để đọc lại
+      prog("Đang mở AI làm nét ảnh (lần đầu tải khoảng 30MB)…", 0.05);
+      let ai = null, loiAI = "";
+      try { ai = await moAI(); } catch (e) { loiAI = String(e.message || e); }
+      const r = await lamNetPdf(mupdf, cap.doc, cap.images, { ai, onTick: async (p, msg) => { prog(msg, 0.1 + 0.85 * p); await new Promise((z) => setTimeout(z, 0)); } });
+      const buf = r.bytes ? r.bytes.buffer : null;
+      post("lamNet", { bytes: buf, lam: r.lam, bo: r.bo, ep: ai ? ai.ep : "", loiAI }, buf ? [buf] : []);
     } else if (m.type === "vayOpt") { // đổi viền / màu / nền: chỉ tính lại đường cắt (đổi cách bỏ nền thì tách lại)
       const o = vay.opt, n = { ...o, ...m.vay };
       if (n.boNenTrang !== o.boNenTrang || n.nguong !== o.nguong) { prog("Đang tách lại hình…", 0.4); vay.pt = V.vayPhanTich(mupdf, cap, n); vay.bmp = null; }

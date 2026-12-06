@@ -19,6 +19,7 @@
     "mupdf": "^1.28.6"
   },
   "devDependencies": {
+    "onnxruntime-web": "^1.31.1",
     "vite": "^6.4.6"
   }
 }

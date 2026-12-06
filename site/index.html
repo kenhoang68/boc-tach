@@ -179,6 +179,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
       <div class="vrow"><label class="vck"><input type="checkbox" id="vNen"> Bỏ nền trắng của ảnh</label><small class="mut">Bỏ tích nếu thiết kế có viền trắng sát mép cần giữ</small></div>
       <div class="vrow"><b>Tấm fomex</b><select id="vDay"><option>3mm</option><option>5mm</option><option>8mm</option></select></div>
       <p class="note" id="vWarn"></p>
+      <div class="vrow netrow" id="vNetRow" hidden><button class="btn2 netbtn">✨ Làm nét ảnh</button><small class="mut netmsg"></small></div>
       <div id="vList"></div>
       <div class="act"><button class="btn" id="vGo" style="flex:1">Xuất file →</button></div>
     </div>
@@ -199,6 +200,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
       <div class="vrow"><label class="vck"><input type="checkbox" id="qFx"> Tặng kèm fomex 5mm</label><small class="mut">In 100% chi tiết, đáy phẳng, không đế, dán băng dính 2 mặt phía sau</small></div>
       <div class="vrow"><b>Lưỡi &amp; đế (mm)</b><div class="qnum"><label>Lưỡi rộng <input type="number" id="qLuoi" min="40" max="160" step="5"></label><label>Đế dài <input type="number" id="qDeW" min="60" max="300" step="5"></label><label>sâu <input type="number" id="qDeH" min="30" max="150" step="5"></label><label>bo góc <input type="number" id="qDeR" min="0" max="20" step="1"></label><label>hở khe <input type="number" id="qHo" min="0" max="1" step="0.05"></label></div><small class="mut">Lưỡi cao = dày đế (5mm, có lớp gương thì 7mm) · khe đế = lưỡi/độ dày mặt + hở khe</small></div>
       <div class="xkrow"><b>Xếp phôi laser</b><select class="xk" aria-label="Kiểu xếp phôi laser"><option value="cach">Cách nhau 1mm</option><option value="trung">Trùng cạnh – cắt chung, xoá cạnh thừa</option></select><small class="mut xkn"></small></div>
+      <div class="vrow netrow" id="qNetRow" hidden><button class="btn2 netbtn">✨ Làm nét ảnh</button><small class="mut netmsg"></small></div>
       <div class="act"><button class="btn" id="qGo" style="flex:1">Xuất file →</button></div>
     </div>
   </div>
@@ -357,6 +359,7 @@ worker.onmessage = (ev) => {
   else if (m.type === "assign") { for (const a of m.els) Object.assign(els.find((e) => e.id === a.id) || {}, a); A.nenMat = m.nenMat; fillMatOptions(); renderAll(); }
   else if (m.type === "built") onBuilt(m);
   else if (m.type === "note") note2(m.msg);
+  else if (m.type === "lamNet") onLamNet(m);
   else if (m.type === "file") saveBlob(m.name, m.blob);
   else if (m.type === "allFiles") onAllFiles(m);
 };
@@ -382,10 +385,10 @@ async function openFile(f) {
   const tenN = f.name.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
   const tuLoai = /(^|[^A-Z])QR([^A-Z]|$)/.test(tenN) ? "qr" : /BIEN VAY|CAM TAY/.test(tenN) ? "vay" : "";
   if (tuLoai && tuLoai !== loai) { loai = tuLoai; store.set("bt_loai", loai); for (const b of document.querySelectorAll(".ty")) b.classList.toggle("on", b.dataset.k === loai); }
-  lastBytes = await f.arrayBuffer();
+  lastBytes = await f.arrayBuffer(); daNet = null;
   openBytes();
 }
-let lastBytes = null;
+let lastBytes = null, daNet = null; // daNet: kết quả làm nét logo của file đang mở
 function openBytes() { const bytes = lastBytes.slice(0); progTarget = 1; qrPick = {}; worker.postMessage({ type: "open", bytes, loai, kho, S, vay: vayOpt, qr: qrSend(), fileName }, [bytes]); }
 
 // ---------- bước 2 ----------
@@ -417,7 +420,7 @@ const qrSend = () => ({ ...qrNum, ...qrPick });
 const GTEN = { vang: "Gương vàng 2mm", bac: "Gương bạc 2mm", in: "In màu (không gương)" };
 function renderQR(m) {
   const q = m.qr, o = q.opt;
-  $("#qImg").src = URL.createObjectURL(m.png);
+  $("#qImg").src = URL.createObjectURL(m.png); renderNet("#qNetRow", m);
   $("#qDims").textContent = `· ${q.faces.length} mặt · ${q.faces.map((f) => `${f.w.toFixed(0)}×${f.h.toFixed(0)}`).join(" + ")} mm (cả lưỡi)`;
   $("#qGhi").hidden = !q.ghi.length; $("#qGhi").textContent = "Ghi chú sale: " + q.ghi.join(" · ");
   $("#qMat").value = o.mat; $("#qMatNote").textContent = q.matTuGhi ? `Tự chọn theo ${q.matNguon}` : "Không thấy ghi chú vật liệu — kiểm tra lại";
@@ -449,10 +452,26 @@ function renderVay(m) {
   for (const r of document.querySelectorAll("[name=vMau]")) r.checked = r.value === (mau ? "mau" : "trang");
   if (mau) $("#vMauC").value = o.mauVien;
   $("#vGom").value = String(o.gom); $("#vMuot").value = String(o.muot ?? 8); $("#vNen").checked = !!o.boNenTrang; $("#vDay").value = o.day;
-  $("#vWarn").textContent = v.dpiAnh && v.dpiAnh < 100 ? `Ảnh trong file chỉ khoảng ${Math.round(v.dpiAnh)}dpi so với khổ biển — in ra có thể hơi mờ. Nên xin sale file ảnh nét hơn.` : "";
+  $("#vWarn").textContent = v.dpiAnh && v.dpiAnh < 100 ? `Ảnh trong file chỉ khoảng ${Math.round(v.dpiAnh)}dpi so với khổ biển — in ra có thể hơi mờ. Bấm “Làm nét ảnh” bên dưới.` : "";
+  renderNet("#vNetRow", m);
   $("#vList").innerHTML = v.pieces.map((p, i) => `<div class="fr"><span><b>Biển ${i + 1}</b><small>Khổ cắt ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm · ${(p.a / 1e4).toFixed(0)} dm²</small></span></div>`).join("");
 }
 let vayT = 0;
+const netMsg = (r) => (r.lam.length ? `✔ Đã làm nét ${r.lam.length} ảnh: ${r.lam.map((x) => `${x.w}×${x.h} → ${x.w * x.S}×${x.h * x.S}px (${x.cach === "logo" ? "logo, màu đặc" : "AI"})`).join(", ")}. File in xuất ra dùng ảnh đã làm nét.` : "")
+  + (r.bo.length ? ` Giữ nguyên ${r.bo.length} ảnh: ${[...new Set(r.bo.map((x) => x.ly))].join(", ")}.` : "")
+  + (r.loiAI ? ` (Máy không mở được AI: ${r.loiAI})` : "");
+function renderNet(id, m) { // nút làm nét ảnh: hiện khi file có ảnh
+  const row = $(id); row.hidden = !m.nImg && !daNet;
+  const bt = row.querySelector(".netbtn"); bt.disabled = !!daNet; bt.textContent = daNet ? "✔ Đã làm nét ảnh" : "✨ Làm nét ảnh";
+  row.querySelector(".netmsg").textContent = daNet ? netMsg(daNet) : `File có ${m.nImg} ảnh. Bấm để làm nét ảnh mờ trước khi ra file in (logo, hình vẽ, chibi…). Ảnh đã đủ nét, mã QR giữ nguyên.`;
+}
+for (const b of document.querySelectorAll(".netbtn")) b.onclick = () => { if (!A || !(A.vay || A.qr)) return; b.disabled = true; progTarget = 1; worker.postMessage({ type: "lamNet" }); };
+function onLamNet(m) {
+  daNet = { lam: m.lam, bo: m.bo, loiAI: m.loiAI };
+  if (m.bytes) { lastBytes = m.bytes; openBytes(); return; } // đọc lại file đã thay ảnh nét → xem trước, đường cắt, file in đều theo ảnh mới
+  const msg = "Không có ảnh mờ nào cần làm nét." + netMsg(daNet); daNet = null; progEl(1).box.classList.remove("on");
+  for (const r of document.querySelectorAll(".netrow")) { r.querySelector(".netbtn").disabled = false; r.querySelector(".netmsg").textContent = msg; }
+}
 function setVay(x) { Object.assign(vayOpt, x); store.set("bt_vay", vayOpt); if (!A || !A.vay) return; clearTimeout(vayT); vayT = setTimeout(() => { progTarget = 1; worker.postMessage({ type: "vayOpt", vay: vayOpt }); }, 150); }
 $("#vVien").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) { for (const x of $("#vVien").children) x.classList.toggle("on", x === b); setVay({ vien: +b.dataset.v }); } };
 for (const r of document.querySelectorAll("[name=vMau]")) r.onchange = () => setVay({ mauVien: r.value === "mau" ? $("#vMauC").value : "#ffffff" });
