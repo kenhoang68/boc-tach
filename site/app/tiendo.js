@@ -55,6 +55,7 @@ export const lui = (AU, k, i) => AU.fbDel(`antam/boctach/tiendo/${k}/s${i}`);
 export function doanLoai(o) {
   const n = norm([o.product, ...(Array.isArray(o.items) ? o.items.map((x) => x.name || "") : [])].join(" "));
   if (/bien vay|vay cam tay|cam tay/.test(n)) return "vay";
+  if (/\bqr\b|ma qr|qrcode|de ban/.test(n)) return "qr";
   if (/\bled\b|den led|bien den|hop den/.test(n)) return "led";
   if (/inox/.test(n)) return "trung_inox";
   if (/gia re|bsn re|alu in|in uv/.test(n)) return "re";

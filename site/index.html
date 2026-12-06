@@ -130,12 +130,12 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
 .btabs button.off{opacity:.5;text-decoration:line-through}.btabs .sl{background:var(--o);color:#fff;border-radius:20px;padding:0 7px;font-size:11px}
 .btabs label{margin:0 0 0 auto;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink);font-weight:600;cursor:pointer}
 .bnote{margin:0 0 8px;font-size:13px;color:var(--gt);font-weight:600}
-#v2 .grid[hidden]{display:none}.vstage img{display:block;max-width:100%;margin:0 auto}.vrow{display:grid;gap:6px;margin-bottom:14px}.vrow b{font-size:13px}.vrow select{max-width:280px}
+#v2 .grid[hidden]{display:none}#v2 #qr2{grid-template-columns:minmax(0,1fr) minmax(0,480px)}.vstage img{display:block;max-width:100%;margin:0 auto}.vrow{display:grid;gap:6px;margin-bottom:14px}.vrow b{font-size:13px}.vrow select{max-width:280px}
 .vmau{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.vmau label,.vck{display:flex;gap:6px;align-items:center;margin:0;font-size:14px;color:var(--ink);font-weight:600;cursor:pointer}
 .vmau input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px}
-#vList .fr{border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+#vList .fr,#qList .fr{border:1px solid var(--line);border-radius:8px;margin-bottom:6px}#qList .fr{justify-content:space-between;flex-wrap:wrap}#qList select{max-width:200px}.qnum{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}.qnum input{width:72px}.qghi{font-size:13px;background:#eef5f0;color:#17211b;border-radius:8px;padding:8px 10px;margin-bottom:14px}
 .nm input{width:100%;border:1px solid var(--o);border-radius:6px;padding:3px 6px;font-size:13px;font-weight:600;background:var(--card)}
-@media(max-width:1000px){#v2 .grid{grid-template-columns:1fr}.tbl{max-height:none}}
+@media(max-width:1000px){#v2 .grid,#v2 #qr2{grid-template-columns:1fr}.tbl{max-height:none}}
 </style>
 <section class="view" id="v2">
   <div class="grid" id="bien2">
@@ -180,6 +180,24 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
       <p class="note" id="vWarn"></p>
       <div id="vList"></div>
       <div class="act"><button class="btn" id="vGo" style="flex:1">Xuất file →</button></div>
+    </div>
+  </div>
+  <div class="grid" id="qr2" hidden>
+    <div class="card">
+      <h2>QR code để bàn <span class="mut" id="qDims" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
+      <div class="stage chk vstage"><img id="qImg" alt="Mặt QR, gương, lưỡi và đế"></div>
+      <div class="legend"><span><i style="background:#e4141e"></i>Đường cắt</span><span>Vàng/bạc = mica gương dán lên mặt · dưới cùng = đế nhìn từ trên (có khe)</span></div>
+    </div>
+    <div class="card">
+      <h2>Vật liệu &amp; lắp ráp</h2>
+      <div class="qghi" id="qGhi" hidden></div>
+      <div class="vrow"><b>Mặt chính</b><select id="qMat"><option value="chao">Mica cháo 3mm (mica nhám)</option><option value="trong">Mica trong 3mm</option><option value="sua">Mica trắng sữa 2mm</option></select><small class="mut" id="qMatNote"></small></div>
+      <div class="vrow"><b>Đế 5mm</b><select id="qDe"><option value="trong">Mica trong 5mm</option><option value="chao">Mica cháo 5mm</option></select></div>
+      <div class="vrow" id="qGdRow"><b>Lớp gương trên đế</b><select id="qGd"><option value="bac">Gương bạc 2mm</option><option value="vang">Gương vàng 2mm</option></select><small class="mut">Chỉ có khi mặt là mica trắng sữa</small></div>
+      <div class="vrow"><b>Chi tiết gương trên mặt</b><div id="qList"></div></div>
+      <div class="vrow"><label class="vck"><input type="checkbox" id="qFx"> Tặng kèm fomex 5mm</label><small class="mut">In 100% chi tiết, đáy phẳng, không đế, dán băng dính 2 mặt phía sau</small></div>
+      <div class="vrow"><b>Lưỡi &amp; đế (mm)</b><div class="qnum"><label>Lưỡi rộng <input type="number" id="qLuoi" min="40" max="160" step="5"></label><label>Đế dài <input type="number" id="qDeW" min="60" max="300" step="5"></label><label>sâu <input type="number" id="qDeH" min="30" max="150" step="5"></label><label>bo góc <input type="number" id="qDeR" min="0" max="20" step="1"></label><label>hở khe <input type="number" id="qHo" min="0" max="1" step="0.05"></label></div><small class="mut">Lưỡi cao = dày đế (5mm, có lớp gương thì 7mm) · khe đế = lưỡi/độ dày mặt + hở khe</small></div>
+      <div class="act"><button class="btn" id="qGo" style="flex:1">Xuất file →</button></div>
     </div>
   </div>
 </section>
@@ -313,7 +331,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const DEF_SET = { gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false, loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5 };
 const DEF_KHO = [{ ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" }, { ten: "Mica xanh lá", hex: "#4caf3c" }, { ten: "Mica trắng sữa", hex: "#ffffff" }];
-const LOAI = [["re", "Giá rẻ", "Nền alu in UV · số nổi mica"], ["trung_alu", "Trung ALU", "Đế · lót · nền alu · nổi"], ["trung_inox", "Trung INOX", "Nền INOX thủng · giữ lõi"], ["led", "Đèn LED", "Viền rỗng · dẫn đèn · chân sáng"], ["vay", "Biển vẫy cầm tay", "Fomex in UV · cắt bế theo viền"]];
+const LOAI = [["re", "Giá rẻ", "Nền alu in UV · số nổi mica"], ["trung_alu", "Trung ALU", "Đế · lót · nền alu · nổi"], ["trung_inox", "Trung INOX", "Nền INOX thủng · giữ lõi"], ["led", "Đèn LED", "Viền rỗng · dẫn đèn · chân sáng"], ["vay", "Biển vẫy cầm tay", "Fomex in UV · cắt bế theo viền"], ["qr", "QR code để bàn", "Mặt mica in UV · gương · đế"]];
 const NHOM = [["noi", "Nổi"], ["panel", "Tấm nền phụ"], ["in", "In UV lên nền"], ["bo", "Bỏ qua"]];
 const S = Object.assign({}, DEF_SET, store.get("bt_set", {}));
 let kho = store.get("bt_kho", DEF_KHO);
@@ -342,9 +360,10 @@ worker.onmessage = (ev) => {
 // ---------- bước 1 ----------
 $("#types").innerHTML = LOAI.map(([k, t, d]) => `<button class="ty${k === loai ? " on" : ""}" data-k="${k}"><b>${t}</b><small>${d}</small></button>`).join("");
 $("#types").onclick = (e) => { const b = e.target.closest(".ty"); if (!b) return; setLoai(b.dataset.k); };
+const modeOf = (k) => (k === "vay" || k === "qr" ? k : "bien");
 function setLoai(k) { loai = k; store.set("bt_loai", k); for (const b of document.querySelectorAll(".ty")) b.classList.toggle("on", b.dataset.k === k);
-  if (A && (k === "vay") !== !!A.vay) { if (lastBytes) openBytes(); return; } // đổi giữa biển vẫy và biển số: đọc lại file theo kiểu mới
-  if (A && !A.vay) worker.postMessage({ type: "defaults", loai, kho, S }); fillMatOptions(); }
+  if (A && modeOf(k) !== (A.vay ? "vay" : A.qr ? "qr" : "bien")) { if (lastBytes) openBytes(); return; } // đổi giữa biển vẫy / QR / biển số: đọc lại file theo kiểu mới
+  if (A && !A.vay && !A.qr) worker.postMessage({ type: "defaults", loai, kho, S }); fillMatOptions(); }
 const drop = $("#drop");
 $("#pick").onclick = () => $("#file").click();
 $("#file").onchange = (e) => e.target.files[0] && openFile(e.target.files[0]);
@@ -359,12 +378,13 @@ async function openFile(f) {
   openBytes();
 }
 let lastBytes = null;
-function openBytes() { const bytes = lastBytes.slice(0); progTarget = 1; worker.postMessage({ type: "open", bytes, loai, kho, S, vay: vayOpt }, [bytes]); }
+function openBytes() { const bytes = lastBytes.slice(0); progTarget = 1; qrPick = {}; worker.postMessage({ type: "open", bytes, loai, kho, S, vay: vayOpt, qr: qrSend(), fileName }, [bytes]); }
 
 // ---------- bước 2 ----------
 function onAnalysis(m) {
   A = m; els = m.els; sel = new Set(); renaming = null; note2(); progEl(1).box.classList.remove("on");
-  $("#bien2").hidden = !!m.vay; $("#vay2").hidden = !m.vay;
+  $("#bien2").hidden = !!(m.vay || m.qr); $("#vay2").hidden = !m.vay; $("#qr2").hidden = !m.qr;
+  if (m.qr) { $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`; renderQR(m); go(2); return; }
   if (m.vay) { $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`; renderVay(m); go(2); return; }
   const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = URL.createObjectURL(m.png);
   $("#dims").textContent = `· ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm · ${els.length} chi tiết · đã bỏ ${m.nImg} ảnh hiệu ứng`;
@@ -383,6 +403,33 @@ function renderBien(m) {
     (bs.length > 1 ? `<label><input type="checkbox" id="bienOn"${bs[m.cur].on ? " checked" : ""}> Làm biển ${m.cur + 1}</label>` : "");
   const on = $("#bienOn"); if (on) on.onchange = () => { bs[m.cur].on = on.checked; worker.postMessage({ type: "bienOn", idx: m.cur, on: on.checked }); renderBien(m); };
 }
+// ---------- QR code để bàn ----------
+let qrNum = Object.assign({ luoi: 90, deW: 140, deH: 60, deR: 5, ho: 0.2 }, store.get("bt_qr", {})), qrPick = {}; // qrPick: lựa chọn riêng cho file đang mở
+const qrSend = () => ({ ...qrNum, ...qrPick });
+const GTEN = { vang: "Gương vàng 2mm", bac: "Gương bạc 2mm", in: "In màu (không gương)" };
+function renderQR(m) {
+  const q = m.qr, o = q.opt;
+  $("#qImg").src = URL.createObjectURL(m.png);
+  $("#qDims").textContent = `· ${q.faces.length} mặt · ${q.faces.map((f) => `${f.w.toFixed(0)}×${f.h.toFixed(0)}`).join(" + ")} mm (cả lưỡi)`;
+  $("#qGhi").hidden = !q.ghi.length; $("#qGhi").textContent = "Ghi chú sale: " + q.ghi.join(" · ");
+  $("#qMat").value = o.mat; $("#qMatNote").textContent = q.matTuGhi ? `Tự chọn theo ${q.matNguon}` : "Không thấy ghi chú vật liệu — kiểm tra lại";
+  $("#qDe").value = o.de; $("#qGdRow").hidden = o.mat !== "sua"; if (o.guongDe) $("#qGd").value = o.guongDe;
+  $("#qFx").checked = !!o.fomex;
+  for (const [k, id] of [["luoi", "qLuoi"], ["deW", "qDeW"], ["deH", "qDeH"], ["deR", "qDeR"], ["ho", "qHo"]]) $("#" + id).value = o[k];
+  const mir = q.faces.flatMap((f, i) => f.mir.map((x) => ({ ...x, mat: q.faces.length > 1 ? `Mặt ${i + 1} · ` : "" })));
+  $("#qList").innerHTML = mir.length ? mir.map((x) => `<div class="fr"><span><b>${esc(x.mat + x.ten)}</b><small> ${x.w.toFixed(0)}×${x.h.toFixed(0)} mm</small></span><select data-g="${x.id}">${Object.entries(GTEN).map(([k, t]) => `<option value="${k}"${o.guong[x.id] === k ? " selected" : ""}>${t}</option>`).join("")}</select></div>`).join("")
+    : `<small class="mut">Không có khung/viền gương trong thiết kế</small>`;
+}
+let qrT = 0;
+function setQR(x, num = false) { if (num) { Object.assign(qrNum, x); store.set("bt_qr", qrNum); } else Object.assign(qrPick, x);
+  if (!A || !A.qr) return; clearTimeout(qrT); qrT = setTimeout(() => { progTarget = 1; worker.postMessage({ type: "qrOpt", qr: qrSend() }); }, 200); }
+$("#qMat").onchange = () => setQR({ mat: $("#qMat").value, de: "", guongDe: "" });
+$("#qDe").onchange = () => setQR({ de: $("#qDe").value });
+$("#qGd").onchange = () => setQR({ guongDe: $("#qGd").value });
+$("#qFx").onchange = () => setQR({ fomex: $("#qFx").checked });
+$("#qList").onchange = (e) => { const s = e.target.closest("[data-g]"); if (s) setQR({ guong: { ...(qrPick.guong || {}), [s.dataset.g]: s.value } }); };
+for (const [k, id] of [["luoi", "qLuoi"], ["deW", "qDeW"], ["deH", "qDeH"], ["deR", "qDeR"], ["ho", "qHo"]]) $("#" + id).onchange = (e) => { const v = +e.target.value; if (v >= 0) setQR({ [k]: v }, true); };
+$("#qGo").onclick = () => $("#go").onclick();
 // ---------- biển vẫy cầm tay ----------
 let vayOpt = Object.assign({ vien: 3, mauVien: "#ffffff", boNenTrang: true, gom: 3, muot: 8, day: "5mm" }, store.get("bt_vay", {}));
 function renderVay(m) {
@@ -469,7 +516,7 @@ $("#reset").onclick = () => worker.postMessage({ type: "defaults", loai, kho, S 
 // vẽ biển + khung chi tiết
 const cv = $("#cv"), cx = cv.getContext("2d");
 function draw() {
-  if (!A || A.vay) return;
+  if (!A || A.vay || A.qr) return;
   const box = cv.parentElement.clientWidth || 900, dpr = window.devicePixelRatio || 1;
   const V = A.VB || A.PB, W = V[2] - V[0] + 8, H = V[3] - V[1] + 8, s = box / W;
   cv.width = Math.round(box * dpr); cv.height = Math.round(H * s * dpr); cv.style.height = H * s + "px";
@@ -508,14 +555,14 @@ function onBuilt(m) {
   $("#sheets").innerHTML = m.sheets.map((s, i) => `<div class="sheet"><h3>${esc(s.nhom)} · ${esc(s.mat)}<span>${s.dpi ? `khổ cắt ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · file in ${s.dpi}dpi, cùng khung với file cắt` : `${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} dư x3` : ""}`}</span>${s.tif ? `<button class="dl1" data-path="${esc(s.tif)}">Tải file in</button>` : ""}<button class="dl1" data-path="${esc(s.path)}">Tải DXF</button></h3><img id="sh${i}" alt="Xếp phôi ${esc(s.mat)}"></div>`).join("") +
     m.prints.map((p, i) => `<div class="sheet"><h3>04_IN_UV · ${esc(p.ten)}<span>${p.W} × ${p.H} px · 300dpi · in viền đen trước, đặt mica, rồi in màu</span></h3>
       <div class="pr2"><div><div class="pr2h"><b>① Viền đen định vị</b><small>K100 · không lót trắng</small><button class="dl1" data-path="${esc(p.vienPath)}">Tải TIF</button></div><div class="chk"><img id="pv${i}" alt="Viền đen định vị ${esc(p.ten)}"></div></div>
-      <div><div class="pr2h"><b>② In màu</b><small>CMYK + lót trắng</small><button class="dl1" data-path="${esc(p.path)}">Tải TIF</button></div><div class="chk"><img id="pr${i}" alt="Xem trước file in ${esc(p.ten)}"></div></div></div></div>`).join("") +
+      <div><div class="pr2h"><b>② In màu</b><small>${p.lot === false ? "CMYK, không lót trắng" : "CMYK + lót trắng"}</small><button class="dl1" data-path="${esc(p.path)}">Tải TIF</button></div><div class="chk"><img id="pr${i}" alt="Xem trước file in ${esc(p.ten)}"></div></div></div></div>`).join("") +
     `<div class="sheet"><h3>Ảnh ghép thành phẩm<span>mô phỏng màu vật liệu</span></h3><img id="tp" alt="Ảnh ghép thành phẩm"></div>`;
   m.sheets.forEach((s, i) => { $("#sh" + i).src = URL.createObjectURL(s.png); });
   m.prints.forEach((p, i) => { $("#pr" + i).src = URL.createObjectURL(p.png); $("#pv" + i).src = URL.createObjectURL(p.vienPng); });
   $("#tp").src = URL.createObjectURL(m.thanhPham);
   $("#phieu").textContent = m.phieu.join("\n");
   renderFiles(m); renderPsx(m); saveHist(m);
-  $("#dl").disabled = false; $("#send").disabled = false; $("#dlMsg").textContent = m.vay ? `${m.nBien} biển vẫy · ${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt + ${m.sheets.length} file in` : `${m.nBien > 1 ? m.nBien + " biển · " : ""}${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
+  $("#dl").disabled = false; $("#send").disabled = false; $("#dlMsg").textContent = m.qr ? `${m.nBien} mặt QR · ${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2 + m.sheets.filter((s) => s.tif).length} file in` : m.vay ? `${m.nBien} biển vẫy · ${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt + ${m.sheets.length} file in` : `${m.nBien > 1 ? m.nBien + " biển · " : ""}${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
 }
 // Tải file: trang thường (GitHub Pages) dùng <a download>; khi chạy trong artifact claude.ai thì dùng capability "downloads".
 const inClaude = !!(window.claude && window.claude.use);
@@ -830,7 +877,7 @@ function preAnalyse(f, lo) {
       const m = ev.data;
       if (m.type === "error") { clearTimeout(to); w.terminate(); no(new Error(m.msg)); }
       else if (m.type === "analysis") { clearTimeout(to); w.terminate();
-        ok({ thumb: await b2u(await thumbOf(m.png, 300, 0.75)), kho: m.vay ? `${m.vay.pieces.length} biển vẫy: ` + m.vay.pieces.map((p) => `${p.w.toFixed(0)} × ${p.h.toFixed(0)}`).join(" + ") + " mm" : (m.bien && m.bien.length > 1 ? `${m.bien.reduce((t, b) => t + b.qty, 0)} biển: ` + m.bien.map((b) => `${b.w.toFixed(0)} × ${b.h.toFixed(0)}${b.qty > 1 ? " ×" + b.qty : ""}`).join(" + ") + " mm" : `${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm${m.bien && m.bien[0] && m.bien[0].qty > 1 ? " ×" + m.bien[0].qty : ""}`), n: m.vay ? m.vay.pieces.length : m.bien && m.bien.length > 1 ? m.bien.reduce((t, b) => t + b.n, 0) : m.els.length, at: new Date().toISOString() }); }
+        ok({ thumb: await b2u(await thumbOf(m.png, 300, 0.75)), kho: m.qr ? `QR để bàn: ` + m.qr.faces.map((f) => `${f.w.toFixed(0)} × ${f.h.toFixed(0)}`).join(" + ") + " mm" : m.vay ? `${m.vay.pieces.length} biển vẫy: ` + m.vay.pieces.map((p) => `${p.w.toFixed(0)} × ${p.h.toFixed(0)}`).join(" + ") + " mm" : (m.bien && m.bien.length > 1 ? `${m.bien.reduce((t, b) => t + b.qty, 0)} biển: ` + m.bien.map((b) => `${b.w.toFixed(0)} × ${b.h.toFixed(0)}${b.qty > 1 ? " ×" + b.qty : ""}`).join(" + ") + " mm" : `${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm${m.bien && m.bien[0] && m.bien[0].qty > 1 ? " ×" + m.bien[0].qty : ""}`), n: m.qr ? m.qr.faces.length : m.vay ? m.vay.pieces.length : m.bien && m.bien.length > 1 ? m.bien.reduce((t, b) => t + b.n, 0) : m.els.length, at: new Date().toISOString() }); }
     };
     const bytes = await f.arrayBuffer(); w.addEventListener("message", (ev) => { if (ev.data.type === "ready") w.postMessage({ type: "open", bytes, loai: lo || loai, kho, S }, [bytes]); }, { once: true });
   });

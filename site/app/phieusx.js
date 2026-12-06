@@ -163,3 +163,43 @@ export async function renderPhieuVay({ ma, kh, ngay, opt, sheets, dpiAnh, mat })
     c.fillStyle = MUT; c.font = FONT(700, 22); c.textAlign = "center"; c.fillText(t, x + sw / 2, y + 30); c.font = FONT(400, 18); c.fillText("Ký, ghi ngày", x + sw / 2, y + 122); });
   return await cv.convertToBlob({ type: "image/png" });
 }
+
+// Phiếu sản xuất QR code để bàn (A4 dọc 200dpi): ảnh thành phẩm (mặt + gương + đế), quy cách, file cắt/in, các bước có ô tích.
+export async function renderPhieuQR({ ma, kh, ngay, o, M: MT, tp, faces, sheets, prints, ghi }) {
+  const H = 2339, cv = new OffscreenCanvas(W, H), c = cv.getContext("2d");
+  c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.textBaseline = "middle";
+  c.fillStyle = GREEN; c.fillRect(0, 0, W, 170);
+  c.fillStyle = "#fff"; c.font = FONT(800, 46); c.textAlign = "left"; c.fillText("PHIẾU SẢN XUẤT · QR CODE ĐỂ BÀN", M, 62);
+  c.font = FONT(500, 26); c.fillText(fit(c, `Khách: ${kh || "—"}   ·   ${faces.length} mặt   ·   ${MT.ten}   ·   ${ngay}`, W - 2 * M - 520), M, 122);
+  c.textAlign = "right"; c.font = FONT(800, 44); c.fillText(fit(c, ma, 560), W - M, 62);
+  c.font = FONT(500, 24); c.fillText("An Tâm Decor · Bóc Tách Lớp Biển", W - M, 122);
+  let y = 200;
+  const bm = await createImageBitmap(tp), ch = 1150, sc = Math.min((W - 2 * M) / bm.width, ch / bm.height), w = bm.width * sc, h = bm.height * sc;
+  c.fillStyle = SOFT; c.fillRect(M, y, W - 2 * M, ch + 20); c.drawImage(bm, M + (W - 2 * M - w) / 2, y + 10 + (ch - h) / 2, w, h);
+  y += ch + 60;
+  const h2 = (t) => { c.fillStyle = GREEN; c.font = FONT(800, 28); c.textAlign = "left"; c.fillText(t, M, y); y += 44; };
+  h2("QUY CÁCH");
+  const G2 = { vang: "gương vàng", bac: "gương bạc" };
+  const gs = [...new Set(Object.values(o.guong).filter((x) => x !== "in"))].map((x) => G2[x]).join(" + ");
+  const rows = [["Mặt", `${MT.ten} · in UV CMYK${MT.lot ? " + lót trắng dưới phần màu (nền trắng để trong, ô QR lót trắng cả ô)" : ", không lót trắng"}`],
+    ["Lưỡi · đế", `Lưỡi ${o.luoi}mm ở đáy mặt · đế ${o.deW}×${o.deH}mm bo góc ${o.deR}mm, ${o.de === "chao" ? "mica cháo" : "mica trong"} 5mm, khe chính giữa`],
+    ["Gương", (gs ? `Mica ${gs} 2mm (khung rỗng)` : "Không có") + (o.guongDe ? ` · đế thêm 1 lớp ${G2[o.guongDe]} 2mm khớp đế` : "")]];
+  if (o.fomex) rows.push(["Tặng kèm", "Fomex 5mm cùng kích thước, in 100% chi tiết, đáy phẳng, không đế, dán băng dính 2 mặt phía sau"]);
+  if (ghi) rows.push(["Ghi chú sale", ghi]);
+  for (const [k, v] of rows) { c.fillStyle = MUT; c.font = FONT(700, 23); c.fillText(k, M + 6, y); c.fillStyle = INK; c.font = FONT(500, 23); c.fillText(fit(c, v, W - 2 * M - 260), M + 250, y); y += 42; }
+  y += 24;
+  h2("CÁC BƯỚC SẢN XUẤT");
+  const cat = sheets.filter((s) => s.nhom === "01_LASER_MICA").map((s) => `${s.matTen}${s.n > 1 ? ` (${s.n} chi tiết)` : ""}`).join(" · ");
+  const steps = [["Laser mica", fit(c, `Cắt ${cat}`, 1100)],
+    ["In UV mặt", `In file viền đen định vị → đặt mặt mica khớp viền → in file màu${MT.lot ? " (có lót trắng)" : ""}`],
+    ["Dán gương", gs ? "Bóc màng, dán khung gương đúng vị trí trên mặt (file gương xếp đúng vị trí như trên mặt)" : "Không có chi tiết gương"],
+    ["Lắp đế", `${o.guongDe ? "Dán lớp gương lên đế, khe trùng nhau → " : ""}cắm lưỡi mặt vào khe đế (chặt tay, cần thì nhỏ keo)`]];
+  if (o.fomex) steps.push(["Fomex tặng", "In file FOMEX-TANG → cắt khớp KHUNG-FILE-IN → dán băng dính 2 mặt phía sau"]);
+  steps.push(["KCS", "Quét thử mã QR bằng điện thoại, màu in đúng, gương dán thẳng, mặt đứng vững trên đế"]);
+  for (const [k, t] of steps) { box(c, M + 6, y - 14, 28); c.fillStyle = GREEN; c.font = FONT(800, 23); c.fillText(k, M + 52, y); c.fillStyle = INK; c.font = FONT(500, 23); c.fillText(fit(c, t, W - 2 * M - 300), M + 300, y); y += 44; }
+  y = Math.max(y + 20, H - M - 150);
+  const sig = ["Người bóc tách", "Thợ laser", "Thợ in", "KCS"], sw = (W - 2 * M - 3 * 24) / 4;
+  sig.forEach((t, i) => { const x = M + i * (sw + 24); c.strokeStyle = LINE; c.lineWidth = 2; c.strokeRect(x, y, sw, 140);
+    c.fillStyle = MUT; c.font = FONT(700, 22); c.textAlign = "center"; c.fillText(t, x + sw / 2, y + 30); c.font = FONT(400, 18); c.fillText("Ký, ghi ngày", x + sw / 2, y + 122); });
+  return await cv.convertToBlob({ type: "image/png" });
+}

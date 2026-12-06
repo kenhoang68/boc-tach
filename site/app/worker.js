@@ -5,11 +5,14 @@ import * as mupdf from "../lib/mupdf.js";
 import * as G from "./geom.js";
 import { capture, sampleShadeColors } from "./capture.js";
 import * as R from "./rules.js";
-import { renderPhieuSX, renderPhieuVay } from "./phieusx.js";
+import { renderPhieuSX, renderPhieuVay, renderPhieuQR } from "./phieusx.js";
 import * as V from "./vay.js";
+import * as Q from "./qr.js";
+import * as O from "./out.js";
 
 G.setClipper(self.ClipperLib);
 let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
+let qr = null; // QR để bàn: { an: phân tích, opt }
 let vay = null; // biển vẫy: { pt: phần in đã tách, opt, dc: đường cắt, bmp: ảnh xem trước }
 let bien = [], cur = 0; // nhiều biển trong 1 file: mỗi biển 1 bộ chi tiết riêng, A = biển đang xem
 const post = (type, data, tr) => self.postMessage({ type, ...data }, tr || []);
@@ -80,7 +83,18 @@ async function sendAnalysis() {
 self.onmessage = async (ev) => {
   const m = ev.data;
   try {
-    if (m.type === "open" && m.loai === "vay") {
+    if (m.type === "open" && m.loai === "qr") {
+      prog("Đang đọc file thiết kế…", 0.05);
+      cap = capture(mupdf, new Uint8Array(m.bytes)); A = null; bien = []; vay = null;
+      sampleShadeColors(mupdf, cap.page, cap.shapes, cap.pageBox, cap.pages);
+      prog("Đang tách mặt QR, chi tiết gương…", 0.4);
+      const an = Q.qrPhanTich(cap, m.fileName || "");
+      qr = { an, o: m.qr || {} };
+      await sendQR();
+    } else if (m.type === "qrOpt") {
+      qr.o = { ...m.qr }; await sendQR();
+    } else if (m.type === "open" && m.loai === "vay") {
+      qr = null;
       prog("Đang đọc file thiết kế…", 0.05);
       cap = capture(mupdf, new Uint8Array(m.bytes)); A = null; bien = [];
       prog("Đang tách hình khỏi nền…", 0.4);
@@ -93,7 +107,7 @@ self.onmessage = async (ev) => {
       vay.opt = n; await sendVay();
     } else if (m.type === "open") {
       prog("Đang đọc file thiết kế…", 0.05);
-      cap = capture(mupdf, new Uint8Array(m.bytes)); vay = null;
+      cap = capture(mupdf, new Uint8Array(m.bytes)); vay = null; qr = null;
       prog("Đang tách chi tiết…", 0.3);
       const sampler = (box) => sampleShadeColors(mupdf, cap.page, cap.shapes, box, cap.pages);
       // giữ lại dữ liệu để đổi viền biển / gộp chi tiết
@@ -162,6 +176,8 @@ self.onmessage = async (ev) => {
       const zip = new self.JSZip(), dir = zip.folder(`${lastMa}_${m.folder}`);
       for (const [n, d] of lastFiles) if (n.startsWith(m.folder + "/")) dir.file(n.slice(m.folder.length + 1), d);
       post("file", { name: `${lastMa}_${m.folder}.zip`, blob: await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } }) });
+    } else if (m.type === "build" && qr) {
+      await buildQR(m);
     } else if (m.type === "build" && vay) {
       await buildVay(m);
     } else if (m.type === "build") {
@@ -303,6 +319,142 @@ async function buildVay(m) {
   const files = zipFiles.map(([n, d]) => ({ path: n, size: typeof d === "string" ? d.length : d.byteLength }));
   post("built", { vay: true, zip: blob, sheets, phieu: L, prints: [], thanhPham: tp, phieuPng, phieuPages: [phieuPng], files,
     khoTxt: sheets.map((s) => `${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm`).join(" + "), nBien: sheets.length });
+}
+// ---------- QR để bàn ----------
+const GCOL = { vang: ["#f7e08a", "#c9a227", "#8a6d12"], bac: ["#f4f5f7", "#b9bcc4", "#7d818b"] };
+async function bmpOf(r, boTrang = false) { // ảnh RGBA (đã nhân alpha) từ renderBox → ImageBitmap; boTrang: nền trắng thành trong suốt
+  const im = new ImageData(r.W, r.H);
+  for (let y = 0; y < r.H; y++) for (let x = 0; x < r.W; x++) { const o = y * r.st + x * r.nc, d = (y * r.W + x) * 4, a = r.nc === 4 ? r.px[o + 3] : 255;
+    if (boTrang && a > 250 && r.px[o] >= 245 && r.px[o + 1] >= 245 && r.px[o + 2] >= 245) continue;
+    if (a) { im.data[d] = Math.min(255, (r.px[o] * 255) / a); im.data[d + 1] = Math.min(255, (r.px[o + 1] * 255) / a); im.data[d + 2] = Math.min(255, (r.px[o + 2] * 255) / a); im.data[d + 3] = a; } }
+  return await createImageBitmap(im);
+}
+// vẽ 1 mặt QR: vật liệu mặt (cả lưỡi) + thiết kế + gương; dưới là đế (nhìn từ trên). cut = vẽ đường cắt đỏ
+async function veQR(f, h, o, { cut = true, s = 4 } = {}) {
+  const fb = G.bounds(h.mat), [W0, D0] = h.deKho, pad = 8, gapDe = 18, lap = !cut; // lap: thành phẩm đã lắp (mặt đứng trên đế, nhìn chính diện)
+  const Wmm = Math.max(fb[2] - fb[0], W0) + pad * 2, Hmm = fb[3] - fb[1] + (lap ? 0 : gapDe + D0) + pad * 2;
+  const W = Math.ceil(Wmm * s), H = Math.ceil(Hmm * s), cv = new OffscreenCanvas(W, H), c = cv.getContext("2d");
+  const ox = fb[0] - pad - (Wmm - pad * 2 - (fb[2] - fb[0])) / 2, oy = fb[1] - pad;
+  const P = (g, dx = 0, dy = 0) => vayPath(g, ox - dx, oy - dy, s);
+  const mat = Q.QR_MAT[o.mat], cm = P(h.mat);
+  c.fillStyle = COL(mat.ten); c.fill(cm, "evenodd");
+  const k = mat.lot ? "bmpT" : "bmp"; // mica trong/cháo: nền trắng không in → thấy màu mica
+  if (!f[k]) f[k] = await bmpOf(f.r4 || (f.r4 = V.renderBox(mupdf, cap, f.b, 4, true)), mat.lot);
+  c.save(); c.clip(P(f.g), "evenodd");
+  c.drawImage(f[k], (f.b[0] - ox) * s, (f.b[1] - oy) * s, (f.b[2] - f.b[0]) * s, (f.b[3] - f.b[1]) * s); c.restore();
+  const guong = (g, loai, dx = 0, dy = 0) => { const p = P(g, dx, dy), b = G.bounds(g), gr = c.createLinearGradient((b[0] - ox + dx) * s, (b[1] - oy + dy) * s, (b[2] - ox + dx) * s, (b[3] - oy + dy) * s), k = GCOL[loai];
+    gr.addColorStop(0, k[0]); gr.addColorStop(0.5, k[1]); gr.addColorStop(1, k[0]); c.fillStyle = gr; c.fill(p, "evenodd"); c.lineWidth = 1; c.strokeStyle = k[2]; c.stroke(p); return p; };
+  const cuts = [cm];
+  for (const m of f.mir) if (o.guong[m.id] !== "in") cuts.push(guong(m.g, o.guong[m.id]));
+  if (lap) { // đế nhìn chính diện: thanh dày 5mm (+2mm gương), lưỡi cắm khuất trong đế
+    const x0 = (fb[0] + fb[2]) / 2 - W0 / 2, yb = fb[3], gd = o.guongDe ? 2 : 0;
+    const bar = (y0, y1, col) => { const p = P(G.rect(x0, y0, x0 + W0, y1)); c.fillStyle = col; c.fill(p); c.lineWidth = 1; c.strokeStyle = "#7d818b"; c.stroke(p); };
+    bar(yb - 5, yb, COL(Q.QR_DE[o.de])); if (gd) bar(yb - 5 - gd, yb - 5, GCOL[o.guongDe][1]);
+    return await cv.convertToBlob({ type: "image/png" });
+  }
+  // đế (nhìn từ trên), đặt giữa dưới mặt
+  const dx = (fb[0] + fb[2]) / 2 - W0 / 2, dy = fb[3] + gapDe;
+  const pd = P(h.de, dx, dy); c.fillStyle = COL(Q.QR_DE[o.de]); c.fill(pd, "evenodd"); c.lineWidth = 1; c.strokeStyle = "#8a8f96"; c.stroke(pd); cuts.push(pd);
+  if (o.guongDe) { c.save(); c.globalAlpha = 0.55; guong(h.de, o.guongDe, dx, dy); c.restore(); }
+  c.fillStyle = "#5b6b61"; c.font = `600 ${Math.round(4.5 * s)}px sans-serif`; c.textAlign = "center"; c.textBaseline = "top";
+  c.fillText(`Đế ${h.deKho[0].toFixed(0)}×${h.deKho[1].toFixed(0)} · ${Q.QR_DE[o.de]}${o.guongDe ? " + gương " + (o.guongDe === "vang" ? "vàng" : "bạc") : ""}`, (dx + W0 / 2 - ox) * s, (dy + D0 + 1.5 - oy) * s);
+  if (cut) { c.lineWidth = 1.6; c.strokeStyle = "#e4141e"; for (const p of cuts) c.stroke(p); }
+  return await cv.convertToBlob({ type: "image/png" });
+}
+async function sendQR() {
+  const an = qr.an, o = (qr.opt = Q.qrOpt(an, qr.o));
+  const faces = an.faces.map((f) => ({ f, h: Q.qrHinh(f, o) }));
+  const pngs = [];
+  for (const { f, h } of faces) pngs.push(await veQR(f, h, o));
+  const png = pngs.length > 1 ? await ghepNgang(pngs, faces.map((x, i) => `Mặt ${i + 1}`)) : pngs[0];
+  const PB = G.bounds(faces[0].h.mat);
+  post("analysis", { qr: { opt: o, ghi: an.faces.map((f) => f.ghi).filter(Boolean), matTuGhi: an.matTuGhi, matNguon: an.matNguon, tangFomex: an.tangFomex,
+      faces: faces.map(({ f, h }) => { const b = G.bounds(h.mat); return { w: b[2] - b[0], h: b[3] - b[1], luoi: h.luoi, de: h.deKho, fomexRieng: f.fomexFace !== f, qrs: f.qrs.length,
+        mir: f.mir.map((m) => ({ id: m.id, ten: m.ten, w: m.b[2] - m.b[0], h: m.b[3] - m.b[1], goc: m.loai })) }; }) },
+    PB, VB: PB, els: [], plateCands: [], plateIdx: 0, bien: [], png, nImg: cap.images.length, nText: cap.glyphs.length });
+}
+async function buildQR(m) {
+  const an = qr.an, o = qr.opt, M = Q.QR_MAT[o.mat], nhieu = an.faces.length > 1, zipFiles = [], sheets = [], prints = [], tps = [];
+  const slug = (t) => t.replace(/\s+/g, "-");
+  const ve = (path, g, H) => [path, O.dxfLop([{ ten: "CAT", mau: 1, g }], H)];
+  const L = [`PHIẾU BÓC TÁCH — ${m.ma} · QR code để bàn`, `Mặt: ${M.ten}${M.lot ? " · in UV CMYK + lót trắng (nền trắng để trong)" : " · in UV CMYK, không lót trắng"} · lưỡi ${o.luoi}mm cắm đế`,
+    `Đế: ${Q.QR_DE[o.de]}${o.guongDe ? ` + lớp ${Q.GUONG[o.guongDe]} khớp đế` : ""} · ${o.deW}×${o.deH}mm bo góc ${o.deR}mm, khe chính giữa`, ""];
+  const guongDs = { vang: [], bac: [] }, deDs = [], guongDeDs = [];
+  let gx = 0;
+  for (const [i, f] of an.faces.entries()) {
+    prog(`Đang dựng file mặt ${i + 1}/${an.faces.length}…`, 0.05 + (0.7 * i) / an.faces.length);
+    await new Promise((r) => setTimeout(r, 0));
+    const h = Q.qrHinh(f, o), tag = nhieu ? `_B${i + 1}` : "", ten = `${nhieu ? `B${i + 1}-` : ""}MAT-QR`;
+    const mb = G.bounds(h.mat), mat0 = G.translate(h.mat, -mb[0], -mb[1]);
+    const matPath = `01_LASER_MICA/${m.ma}${tag}_MAT-QR_${slug(M.ten)}.dxf`;
+    zipFiles.push(ve(matPath, mat0, mb[3] - mb[1]));
+    // file in mặt: viền đen định vị + màu, cùng khung = khung mặt (cả lưỡi)
+    const vi = O.vienTif(h.mat), mau = Q.qrIn(mupdf, cap, f, h.mat, o);
+    const vienPath = `04_IN_UV/${m.ma}_${ten}_1-VIEN-DEN-dinh-vi_300dpi.tif`, mauPath = `04_IN_UV/${m.ma}_${ten}_2-MAU_CMYK${M.lot ? "-SpotTrang" : ""}_300dpi.tif`;
+    zipFiles.push([vienPath, vi.bytes], [mauPath, mau.bytes]);
+    const pv = O.printPreview(mau), vv = O.vienPreview(vi);
+    const cvp = new OffscreenCanvas(pv.w, pv.h); cvp.getContext("2d").putImageData(new ImageData(pv.rgba, pv.w, pv.h), 0, 0);
+    const cvv = new OffscreenCanvas(vv.w, vv.h); cvv.getContext("2d").putImageData(new ImageData(vv.rgba, vv.w, vv.h), 0, 0);
+    prints.push({ ten, W: mau.W, H: mau.H, path: mauPath, vienPath, lot: M.lot, png: await cvp.convertToBlob({ type: "image/png" }), vienPng: await cvv.convertToBlob({ type: "image/png" }) });
+    sheets.push({ mat: `${M.ten} · mặt QR${nhieu ? " " + (i + 1) : ""}`, matTen: M.ten, path: matPath, placed: [mat0], w: mb[2] - mb[0], h: mb[3] - mb[1], n: 1, du: 0, gap: 0, gom: [], nhom: "01_LASER_MICA" });
+    // gương: giữ đúng vị trí như trên mặt (dán cho dễ), các mặt đặt cạnh nhau
+    const fb = f.b;
+    for (const x of f.mir) { const loai = o.guong[x.id]; if (loai === "in") continue; guongDs[loai].push({ g: G.translate(x.g, gx - fb[0], -fb[1]), ten: `${nhieu ? `M${i + 1} ` : ""}${x.ten}` }); }
+    gx += fb[2] - fb[0] + 10;
+    deDs.push(h.de); if (o.guongDe) guongDeDs.push(h.de);
+    L.push(`MẶT ${i + 1}: ${(mb[2] - mb[0]).toFixed(0)} × ${(mb[3] - mb[1]).toFixed(0)} mm (gồm lưỡi ${h.luoi[0].toFixed(0)}×${h.luoi[1]}mm) · ${f.qrs.length} mã QR`,
+      `  Cắt: ${matPath}`, `  In: ${vienPath} rồi ${mauPath}`);
+    for (const x of f.mir) L.push(`  ${x.ten}: ${(x.b[2] - x.b[0]).toFixed(0)}×${(x.b[3] - x.b[1]).toFixed(0)}mm → ${Q.GUONG[o.guong[x.id]]}`);
+    // fomex tặng: in 100% rồi cắt bế khớp khung, đáy phẳng, không đế
+    if (o.fomex) {
+      const ff = h.fomex, b = G.bounds(ff), khung = G.rect(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2), kb = G.bounds(khung);
+      const fi = Q.qrIn(mupdf, cap, f, khung, o, true), ftag = `${tag}_FOMEX-TANG`;
+      const tif = `04_IN_UV/${m.ma}${ftag}_CMYK_300dpi.tif`, dxf = `05_CAT_FOMEX/${m.ma}${ftag}_Fomex-5mm.dxf`;
+      const Hk = kb[3] - kb[1], cutF = G.translate(ff, -kb[0], -kb[1]);
+      zipFiles.push([tif, fi.bytes], [dxf, O.dxfLop([{ ten: "KHUNG-FILE-IN", mau: 8, g: G.rect(0, 0, kb[2] - kb[0], Hk) }, { ten: "CAT", mau: 1, g: cutF }], Hk)]);
+      const fp = O.printPreview(fi), cvf = new OffscreenCanvas(fp.w, fp.h); cvf.getContext("2d").putImageData(new ImageData(fp.rgba, fp.w, fp.h), 0, 0);
+      sheets.push({ mat: `Fomex 5mm tặng${nhieu ? " · mặt " + (i + 1) : ""}`, matTen: "Fomex 5mm", path: dxf, tif, png: await cvf.convertToBlob({ type: "image/png" }), w: b[2] - b[0], h: b[3] - b[1], n: 1, du: 0, gap: 0, gom: [], nhom: "05_CAT_FOMEX", dpi: 300, khung: [kb[2] - kb[0], Hk] });
+      L.push(`  Fomex tặng: in ${tif} → cắt ${dxf} (khớp KHUNG-FILE-IN) → dán băng dính 2 mặt phía sau`);
+    }
+    tps.push(await veQR(f, h, o, { cut: false }));
+    L.push("");
+  }
+  // file cắt gương (theo màu) và đế: xếp hàng ngang cách 5mm
+  const hang = (ds, gap = 5) => { let x = 0; const out = []; for (const g of ds) { const b = G.bounds(g); out.push(G.translate(g, x - b[0], -b[1])); x += b[2] - b[0] + gap; } return out; };
+  for (const loai of ["vang", "bac"]) {
+    const ds = guongDs[loai].map((d) => d.g), de = o.guongDe === loai ? guongDeDs : [];
+    if (!ds.length && !de.length) continue;
+    const bx = ds.length ? G.bounds(G.union(...ds)) : [0, 0, 0, 0];
+    const placed = [...ds, ...hang(de).map((g) => G.translate(g, bx[2] + (ds.length ? 10 : 0), 0))];
+    const all = G.union(...placed), b = G.bounds(all), matTen = Q.GUONG[loai], path = `01_LASER_MICA/${m.ma}_${slug(matTen)}.dxf`;
+    zipFiles.push(ve(path, placed.flat(), b[3]));
+    sheets.push({ mat: matTen, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap: 5, gom: [], nhom: "01_LASER_MICA" });
+    L.push(`${matTen}: ${guongDs[loai].map((d) => d.ten).join(", ")}${de.length ? `${ds.length ? ", " : ""}${de.length} lớp gương đế (khe khớp đế)` : ""} — ${path}`);
+  }
+  { const placed = hang(deDs), b = G.bounds(G.union(...placed)), matTen = Q.QR_DE[o.de], path = `01_LASER_MICA/${m.ma}_DE_${slug(matTen)}.dxf`;
+    zipFiles.push(ve(path, placed.flat(), b[3]));
+    sheets.push({ mat: `${matTen} · đế`, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap: 5, gom: [], nhom: "01_LASER_MICA" });
+    L.push(`Đế ${matTen}: ${placed.length} cái — ${path}`); }
+  L.push("", "CÁCH LÀM: laser cắt mặt, gương, đế → in viền đen định vị, đặt mặt mica khớp viền, in màu → dán gương đúng vị trí → " +
+    (o.guongDe ? "dán lớp gương lên đế (khe trùng) → " : "") + "cắm lưỡi mặt vào khe đế → KCS.");
+  zipFiles.push([`${m.ma}_phieu-boc-tach.txt`, L.join("\r\n")]);
+  prog("Đang vẽ ảnh mô phỏng…", 0.85);
+  for (const s of sheets) if (!s.png) s.png = await drawSheet({ ...s, mat: s.matTen });
+  const tp = nhieu ? await ghepNgang(tps, an.faces.map((_, i) => `Mặt ${i + 1}`)) : tps[0];
+  prog("Đang vẽ phiếu sản xuất…", 0.9);
+  const phieuPng = await renderPhieuQR({ ma: m.ma, kh: m.kh, ngay: m.ngay, o, M, tp, faces: an.faces, sheets, prints, ghi: an.faces.map((f) => f.ghi).filter(Boolean).join(" · ") });
+  prog("Đang nén gói .zip…", 0.94);
+  const zip = new self.JSZip(), root = zip.folder(m.ma);
+  for (const [n, d] of zipFiles) root.file(n, d);
+  for (const s of sheets) root.file(`xem-truoc/${s.path.split("/").pop().replace(/\.dxf$/, ".png")}`, s.png);
+  for (const p of prints) root.file(`xem-truoc/${m.ma}_IN_${p.ten}.png`, p.png);
+  root.file(`xem-truoc/${m.ma}_thanh-pham.png`, tp);
+  root.file(`${m.ma}_PHIEU-SAN-XUAT.png`, phieuPng);
+  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+  lastFiles = zipFiles; lastMa = m.ma;
+  const files = zipFiles.map(([n, d]) => ({ path: n, size: typeof d === "string" ? d.length : d.byteLength }));
+  post("built", { qr: true, zip: blob, sheets: sheets.map(({ placed, ...s }) => s), phieu: L, prints, thanhPham: tp, phieuPng, phieuPages: [phieuPng], files,
+    khoTxt: an.faces.map((f) => { const b = G.bounds(Q.qrHinh(f, o).mat); return `${(b[2] - b[0]).toFixed(0)} × ${(b[3] - b[1]).toFixed(0)} mm`; }).join(" + "), nBien: an.faces.length });
 }
 // ghép ảnh: thành phẩm các biển nằm ngang (có nhãn), trang phiếu xếp dọc
 async function ghepNgang(blobs, nhan) {
