@@ -1,8 +1,7 @@
 // Phân tích thiết kế thành chi tiết + dựng file sản xuất theo quy tắc xưởng An Tâm Decor.
 import * as G from "./geom.js";
-import { xep } from "./xep.js";
+import { xep, xepCat } from "./xep.js";
 import * as O from "./out.js";
-import { sauXep } from "./trung.js";
 
 export const DEFAULT_KHO = [
   { ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" },
@@ -410,8 +409,8 @@ async function xuatGoi(bs, loai, S, maDon, onProg) {
       if (mat.startsWith("Mica")) for (const q of G.polys(p.g)) if (nho(q.g, S)) { units.push(q.g, q.g); du += 2; }
     }
     const gap = isAlu(mat) ? S.gapCNC : S.gapLaser;
-    const xp = await xep(units, { gap, width: S.sheetW, res: 0.8, onTick: async (i, n) => { if (i % 3 === 0) await onProg(`Xếp phôi ${mat}: ${i}/${n}`, (done + i / n) / total); } });
-    const { placed, khe, trung } = sauXep(xp, { kieu: isAlu(mat) ? "cach" : S.xepKieu, gap, res: 0.8 }); // CNC alu luôn giữ khe dao
+    // CNC alu luôn giữ khe dao; laser kiểu trùng cạnh thì thử cả xếp ưu tiên cạnh đối diện, lấy cách cắt ít nhất
+    const { placed, khe, trung } = await xepCat(units, { kieu: isAlu(mat) ? "cach" : S.xepKieu, gap, width: S.sheetW, res: 0.8, onTick: async (i, n) => { if (i % 3 === 0) await onProg(`Xếp phôi ${mat}: ${i}/${n}`, (done + i / n) / total); } });
     const all = [].concat(...placed); const b = G.bounds(all);
     const fn = `${nhomOf(mat)}/${maDon}_${mat.replace(/\s+/g, "-").replace(/\+/g, "")}.dxf`;
     zipFiles.push([fn, O.dxf(all, trung)]);

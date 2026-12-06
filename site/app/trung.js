@@ -23,25 +23,28 @@ export function canh(g, minLen) {
 }
 const dichCanh = (e, dx, dy) => ({ x: e.x.map((s) => ({ ...s, c: s.c + dx, lo: s.lo + dy, hi: s.hi + dy })), y: e.y.map((s) => ({ ...s, c: s.c + dy, lo: s.lo + dx, hi: s.hi + dx })) });
 
-// tổng chiều dài đoạn trùng giữa 2 bộ cạnh (đơn vị mm)
-function dTrung(e1, e2) {
-  let L = 0;
-  for (const k of ["x", "y"]) for (const a of e1[k]) for (const b of e2[k]) if (a.s === -b.s && Math.abs(a.c - b.c) <= TOL) L += Math.max(0, Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo));
-  return L / G.SC;
+// dải hình chữ nhật dọc các đoạn trùng giữa 2 bộ cạnh, rộng ±w, kéo dài m mỗi đầu (mm)
+function dTrungDai(e1, e2, w, m) {
+  const out = [];
+  for (const a of e1.x) for (const b of e2.x) if (a.s === -b.s && Math.abs(a.c - b.c) <= TOL) { const lo = Math.max(a.lo, b.lo), hi = Math.min(a.hi, b.hi); if (hi > lo) out.push(G.rect(a.c / G.SC - w - 0.01, lo / G.SC - m, a.c / G.SC + w + 0.01, hi / G.SC + m)); }
+  for (const a of e1.y) for (const b of e2.y) if (a.s === -b.s && Math.abs(a.c - b.c) <= TOL) { const lo = Math.max(a.lo, b.lo), hi = Math.min(a.hi, b.hi); if (hi > lo) out.push(G.rect(lo / G.SC - m, a.c / G.SC - w - 0.01, hi / G.SC + m, a.c / G.SC + w + 0.01)); }
+  return out.length ? G.union(...out) : [];
 }
 
 // Ép phôi trùng cạnh. placed: mảng phôi (paths) đã xếp có khe. Trả về mảng mới cùng thứ tự.
-export function epSat(placed, { maxSnap = 3, minLen = 3, hoTro = 0.3 } = {}) {
+export function epSat(placed, { maxSnap = 3, minLen = 3, hoTro = 0.3, truot = 8 } = {}) {
   const P = placed.map((g) => ({ g, b: G.bounds(g), e: canh(g, minLen), mv: { x: 0, y: 0 } })); // mv: phôi đã dời bao nhiêu (để phôi sau dời theo)
   const M = maxSnap * G.SC;
+  const TRUOT = [0]; for (let t = 0.5; t <= truot; t += 0.5) TRUOT.push(t, -t);
   const ok = (i, g2, b2, e2) => {
     for (let j = 0; j < P.length; j++) {
       if (j === i) continue; const q = P[j], qb = q.b;
       if (qb[0] > b2[2] + hoTro || qb[2] < b2[0] - hoTro || qb[1] > b2[3] + hoTro || qb[3] < b2[1] - hoTro) continue;
       if (G.area(G.inter(g2, q.g)) > 0.05) return false; // chồng lên nhau
       // khe hở chỗ không trùng cạnh (chỗ cong) phải ≥ hoTro: vùng giao với phôi kia nở hoTro chỉ được là dải dọc cạnh trùng
-      const du = G.area(G.inter(g2, G.offset(q.g, hoTro, "miter"))), L = dTrung(e2, q.e);
-      if (du > L * hoTro + 4 * hoTro + 0.05) return false; // + phần góc bo 2 đầu cạnh
+      // bỏ dải dọc cạnh trùng (kéo dài 2 đầu cho đoạn cong tiếp tuyến), phần còn lại mà sát < hoTro là chạm cong → không ép
+      const sat = G.inter(g2, G.offset(q.g, hoTro, "miter")), dai = dTrungDai(e2, q.e, hoTro, 6);
+      if (G.area(dai.length ? G.diff(sat, dai) : sat) > 0.3) return false;
     }
     return true;
   };
@@ -61,10 +64,11 @@ export function epSat(placed, { maxSnap = 3, minLen = 3, hoTro = 0.3 } = {}) {
             if (d > TOL && d <= M + q.mv[k] && Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) >= minLen * G.SC) ds.add(d);
           }
         }
-        for (const d of [...ds].sort((x, y) => x - y).slice(0, 4)) {
-          const dx = k === "x" ? -d : 0, dy = k === "y" ? -d : 0;
+        // thử ép thẳng; vướng (vd góc phôi lọt vào góc bo của viền) thì trượt dọc cạnh tới ±truot mm
+        tim: for (const d of [...ds].sort((x, y) => x - y).slice(0, 4)) for (const t of TRUOT) {
+          const tt = t * G.SC, dx = k === "x" ? -d : tt, dy = k === "y" ? -d : tt;
           const g2 = G.translate(p.g, dx / G.SC, dy / G.SC), b2 = G.bounds(g2), e2 = dichCanh(p.e, dx, dy);
-          if (ok(i, g2, b2, e2)) { P[i] = { g: g2, b: b2, e: e2, mv: { ...p.mv, [k]: p.mv[k] + d } }; doi = true; break; }
+          if (ok(i, g2, b2, e2)) { P[i] = { g: g2, b: b2, e: e2, mv: { ...p.mv, [k]: p.mv[k] + d } }; doi = true; break tim; }
         }
       }
     }
@@ -139,10 +143,13 @@ export function catChung(rings, { minLen = 0.5 } = {}) {
   return { kin, mo, chung: lines.length, bot };
 }
 
+// tổng chu vi (mm) = độ dài đường cắt khi mỗi phôi cắt riêng
+const chuVi = (ps) => { let L = 0; for (const g of ps) for (const p of g) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; L += Math.hypot(a.X - b.X, a.Y - b.Y); } return L / G.SC; };
+
 // Sau khi xếp: kieu "trung" thì ép trùng cạnh. Trả về { placed, khe (chữ ghi trên phiếu/tấm) }
 export function sauXep(placed, { kieu, gap, res }) {
-  if (kieu !== "trung" || placed.length < 2) return { placed, khe: `cách ${gap}mm`, trung: false };
+  if (kieu !== "trung" || placed.length < 2) return { placed, khe: `cách ${gap}mm`, trung: false, cat: chuVi(placed) };
   const ep = epSat(placed, { maxSnap: gap + res * 4 + 1.5 }); // khe thật sau xếp lưới = khe + 1,5–4 ô lưới
   const r = catChung([].concat(...ep).map((p) => ({ p, lop: "" })));
-  return { placed: ep, trung: true, khe: r.chung ? `trùng cạnh: ${r.chung} đoạn cắt chung, bớt ${r.bot >= 1000 ? (r.bot / 1000).toFixed(2).replace(".", ",") + "m" : Math.round(r.bot) + "mm"} đường cắt` : `trùng cạnh: không có cạnh thẳng nào ghép được, giữ khe ${gap}mm` };
+  return { placed: ep, trung: true, cat: chuVi(ep) - r.bot, khe: r.chung ? `trùng cạnh: ${r.chung} đoạn cắt chung, bớt ${r.bot >= 1000 ? (r.bot / 1000).toFixed(2).replace(".", ",") + "m" : Math.round(r.bot) + "mm"} đường cắt` : `trùng cạnh: không có cạnh thẳng nào ghép được, giữ khe ${gap}mm` };
 }

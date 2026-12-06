@@ -9,8 +9,7 @@ import { renderPhieuSX, renderPhieuVay, renderPhieuQR } from "./phieusx.js";
 import * as V from "./vay.js";
 import * as Q from "./qr.js";
 import * as O from "./out.js";
-import { xep } from "./xep.js";
-import { sauXep } from "./trung.js";
+import { xep, xepCat } from "./xep.js";
 
 G.setClipper(self.ClipperLib);
 let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
@@ -424,7 +423,7 @@ async function buildQR(m) {
   // file cắt gương (theo màu) và đế: xếp phôi tiết kiệm (phôi nhỏ lấp vào lòng khung/viền rỗng)
   const gap = (m.S && +m.S.gapLaser) || 3, khoTam = (m.S && +m.S.sheetW) || 600;
   const kieu = (m.S && m.S.xepKieu) || "cach";
-  const xepPhoi = async (ds, ten) => { const pl = await xep(ds.map((g) => G.translate(g, 0, 0)), { gap, width: khoTam, res: 0.5, theoKhung: true, onTick: async () => { prog(`Xếp phôi ${ten}…`, 0.8); } }); return sauXep(pl, { kieu, gap, res: 0.5 }); };
+  const xepPhoi = (ds, ten) => xepCat(ds.map((g) => G.translate(g, 0, 0)), { kieu, gap, width: khoTam, res: 0.5, theoKhung: true, onTick: async () => { prog(`Xếp phôi ${ten}…`, 0.8); } });
   for (const loai of ["vang", "bac"]) {
     const ds = guongDs[loai].map((d) => d.g), de = o.guongDe === loai ? guongDeDs : [];
     if (!ds.length && !de.length) continue;

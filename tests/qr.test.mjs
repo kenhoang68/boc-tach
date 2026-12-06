@@ -10,6 +10,7 @@ import { capture, sampleShadeColors } from "../site/app/capture.js";
 import * as Q from "../site/app/qr.js";
 import * as TD from "../site/app/tiendo.js";
 import { xep } from "../site/app/xep.js";
+import { sauXep } from "../site/app/trung.js";
 G.setClipper(createRequire(import.meta.url)("clipper-lib"));
 
 const FX = (n) => fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url));
@@ -35,6 +36,8 @@ test("QR mica trắng sữa: viền + khung QR gương vàng, đế có lớp g�
   // tấm gương vàng: khung QR + lớp gương đế lấp vào lòng viền → khổ tấm = khổ viền
   return xep([...f.mir.map((m) => m.g), h.de], { gap: 1, width: 600, res: 0.5, theoKhung: true }).then((pl) => {
     const b = G.bounds(G.union(...pl)); assert.ok(b[2] <= 200.5 && b[3] <= 200.5, `tấm gương ${b[2]}×${b[3]}`);
+    // trùng cạnh: khung QR sát mép trong viền, gương đế trượt khỏi góc bo để sát mép trên viền + sát khung
+    const t = sauXep(pl, { kieu: "trung", gap: 1, res: 0.5 }); assert.match(t.khe, /^trùng cạnh: 3 đoạn/, t.khe);
   }).then(() => {
   // mica trắng sữa: không lót trắng
   const p = Q.qrIn(mupdf, cap, f, h.mat, o); let trang = 0; for (let i = 0; i < p.W * p.H; i++) if (p.bytes[p.bytes.length - p.W * p.H * 5 + i * 5 + 4] !== 255) trang++;
