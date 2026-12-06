@@ -17,7 +17,7 @@ export const DEFAULT_RANH = [{ ten: "Rãnh chuẩn", w: 72, h: 138, rings: [
   [[20, -51.927], [-20, -51.927], [-20, -57.927], [20, -57.927]],
   [[31, 69], [31, -64], [-31, -64], [-31, 69], [-36, 69], [-36, -69], [36, -69], [36, 69]],
 ] }];
-export const LOAI = { re: "Giá rẻ", trung_alu: "Trung ALU", trung_inox: "Trung INOX", led: "Đèn LED" };
+export const LOAI = { re: "Giá rẻ", trung_alu: "Trung ALU", trung_inox: "Trung INOX", led: "Đèn LED", vay: "Biển vẫy cầm tay" };
 export const NEN_MAT = ["Alu vàng gương 3mm", "Alu xước bạc 3mm", "Alu vàng xước 3mm", "Alu trắng sữa 3mm", "INOX304 gương vàng 1mm", "INOX304 xước bạc 1mm", "INOX304 xước vàng 1mm", "INOX304 xước đen 1mm", "INOX304 gương đồng 1mm"];
 
 const hex2 = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
@@ -65,7 +65,7 @@ export function analyzeFull(cap, S = DEFAULT_SET, sampler = null) {
   // viền biển: hình lớn nhất không chứa chữ ghi kích thước
   const cands = shapes.filter((s) => s.a > 2000 && s.kind !== "stroke" && !dimRuns.some((r) => inside(r.b, s.b)));
   cands.sort((p, q) => q.a - p.a);
-  if (!cands.length) throw new Error("Không tìm thấy viền biển trong file");
+  if (!cands.length) throw new Error("Không tìm thấy viền biển trong file (nếu là biển vẫy/ảnh cắt theo hình, chọn loại “Biển vẫy cầm tay”)");
   const runsOk = runs.filter((r) => !dimRuns.includes(r) && r.glyphs.length);
   // nhiều biển trong 1 file: mỗi khung lớn không nằm trong khung khác và có chi tiết bên trong là 1 biển
   const inB = (b, B) => b[0] >= B[0] - 0.5 && b[1] >= B[1] - 0.5 && b[2] <= B[2] + 0.5 && b[3] <= B[3] + 0.5;

@@ -76,6 +76,7 @@ export function pointIn(g, x, y) { // even-odd trên toàn bộ path
   for (const p of g) if (C.Clipper.PointInPolygon(pt, p) !== 0) n++;
   return n % 2 === 1;
 }
+export function clean(g, tolmm = 0.05) { return C.Clipper.CleanPolygons(g, tolmm * SC).filter((p) => p.length >= 3); }
 export function outerOnly(g) { return union(polys(g).map((p) => p.outer)); }
 export const isEmpty = (g) => !g || !g.length || area(g) < 1e-6;
 export function circle(cx, cy, r, n = 64) { const ring = []; for (let i = 0; i < n; i++) { const a = (2 * Math.PI * i) / n; ring.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return fromRings([ring]); }

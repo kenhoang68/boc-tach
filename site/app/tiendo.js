@@ -54,7 +54,8 @@ export const lui = (AU, k, i) => AU.fbDel(`antam/boctach/tiendo/${k}/s${i}`);
 // đoán loại biển từ tên sản phẩm trên POS (người bóc tách vẫn đổi được)
 export function doanLoai(o) {
   const n = norm([o.product, ...(Array.isArray(o.items) ? o.items.map((x) => x.name || "") : [])].join(" "));
-  if (/led|den led|bien den|hop den/.test(n)) return "led";
+  if (/bien vay|vay cam tay|cam tay/.test(n)) return "vay";
+  if (/\bled\b|den led|bien den|hop den/.test(n)) return "led";
   if (/inox/.test(n)) return "trung_inox";
   if (/gia re|bsn re|alu in|in uv/.test(n)) return "re";
   if (/alu|mica/.test(n)) return "trung_alu";

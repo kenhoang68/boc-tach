@@ -5,10 +5,12 @@ import * as mupdf from "../lib/mupdf.js";
 import * as G from "./geom.js";
 import { capture, sampleShadeColors } from "./capture.js";
 import * as R from "./rules.js";
-import { renderPhieuSX } from "./phieusx.js";
+import { renderPhieuSX, renderPhieuVay } from "./phieusx.js";
+import * as V from "./vay.js";
 
 G.setClipper(self.ClipperLib);
 let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
+let vay = null; // biển vẫy: { pt: phần in đã tách, opt, dc: đường cắt, bmp: ảnh xem trước }
 let bien = [], cur = 0; // nhiều biển trong 1 file: mỗi biển 1 bộ chi tiết riêng, A = biển đang xem
 const post = (type, data, tr) => self.postMessage({ type, ...data }, tr || []);
 const prog = (msg, p) => post("prog", { msg, p });
@@ -78,9 +80,20 @@ async function sendAnalysis() {
 self.onmessage = async (ev) => {
   const m = ev.data;
   try {
-    if (m.type === "open") {
+    if (m.type === "open" && m.loai === "vay") {
       prog("Đang đọc file thiết kế…", 0.05);
-      cap = capture(mupdf, new Uint8Array(m.bytes));
+      cap = capture(mupdf, new Uint8Array(m.bytes)); A = null; bien = [];
+      prog("Đang tách hình khỏi nền…", 0.4);
+      const opt = { ...V.VAY_SET, ...(m.vay || {}) };
+      vay = { opt, pt: V.vayPhanTich(mupdf, cap, opt), dpiGoc: V.dpiGoc(cap), dpiAnh: V.dpiAnh(cap) };
+      await sendVay();
+    } else if (m.type === "vayOpt") { // đổi viền / màu / nền: chỉ tính lại đường cắt (đổi cách bỏ nền thì tách lại)
+      const o = vay.opt, n = { ...o, ...m.vay };
+      if (n.boNenTrang !== o.boNenTrang || n.nguong !== o.nguong) { prog("Đang tách lại hình…", 0.4); vay.pt = V.vayPhanTich(mupdf, cap, n); vay.bmp = null; }
+      vay.opt = n; await sendVay();
+    } else if (m.type === "open") {
+      prog("Đang đọc file thiết kế…", 0.05);
+      cap = capture(mupdf, new Uint8Array(m.bytes)); vay = null;
       prog("Đang tách chi tiết…", 0.3);
       const sampler = (box) => sampleShadeColors(mupdf, cap.page, cap.shapes, box, cap.pages);
       // giữ lại dữ liệu để đổi viền biển / gộp chi tiết
@@ -149,6 +162,8 @@ self.onmessage = async (ev) => {
       const zip = new self.JSZip(), dir = zip.folder(`${lastMa}_${m.folder}`);
       for (const [n, d] of lastFiles) if (n.startsWith(m.folder + "/")) dir.file(n.slice(m.folder.length + 1), d);
       post("file", { name: `${lastMa}_${m.folder}.zip`, blob: await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } }) });
+    } else if (m.type === "build" && vay) {
+      await buildVay(m);
     } else if (m.type === "build") {
       applyAssign(m.assign);
       const lam = (bien.length ? bien : [{ A, qty: 1, on: true }]).filter((b) => b.on);
@@ -227,6 +242,67 @@ async function renderThanhPham(loai, S, A) {
     c.beginPath(); c.arc((x - PB[0]) * s + pad, (y - PB[1]) * s + pad, (LO / 2) * s, 0, 7); c.fillStyle = "#9aa0a6"; c.fill(); c.strokeStyle = "#555"; c.lineWidth = 1; c.stroke();
   }
   return await cv.convertToBlob({ type: "image/png" });
+}
+// ---------- biển vẫy ----------
+const vayPath = (g, ox, oy, s) => { const p = new Path2D(); for (const r of g) { r.forEach((q, i) => { const x = (q.X / G.SC - ox) * s, y = (q.Y / G.SC - oy) * s; i ? p.lineTo(x, y) : p.moveTo(x, y); }); p.closePath(); } return p; };
+async function vayBmp() { // ảnh thiết kế đã vẽ (nền trong suốt), thu nhỏ tối đa 1400px
+  if (vay.bmp) return vay.bmp;
+  const r = vay.pt.prev, im = new ImageData(r.W, r.H);
+  for (let y = 0; y < r.H; y++) for (let x = 0; x < r.W; x++) { const o = y * r.st + x * r.nc, d = (y * r.W + x) * 4, a = r.px[o + 3];
+    if (a) { im.data[d] = Math.min(255, (r.px[o] * 255) / a); im.data[d + 1] = Math.min(255, (r.px[o + 1] * 255) / a); im.data[d + 2] = Math.min(255, (r.px[o + 2] * 255) / a); im.data[d + 3] = a; } }
+  vay.bmp = await createImageBitmap(im); return vay.bmp;
+}
+async function sendVay() {
+  const o = vay.opt, dc = (vay.dc = V.vayDuongCat(vay.pt.fg, o)), box = vay.pt.box, bmp = await vayBmp();
+  if (!dc.pieces.length) throw new Error("Không tìm thấy hình nào để cắt (thử bỏ tích “Bỏ nền trắng của ảnh”)");
+  const sc = Math.min(1400 / (box[2] - box[0]), 1000 / (box[3] - box[1])), W = Math.ceil((box[2] - box[0]) * sc), H = Math.ceil((box[3] - box[1]) * sc);
+  const cv = new OffscreenCanvas(W, H), c = cv.getContext("2d");
+  const cut = vayPath(dc.cut, box[0], box[1], sc), fg = vayPath(dc.fgG, box[0], box[1], sc);
+  if (+o.vien > 0) { c.fillStyle = o.mauVien || "#ffffff"; c.fill(cut, "evenodd"); }
+  c.save(); if (+o.vien > 0 && (o.mauVien || "#ffffff").toLowerCase() !== "#ffffff") c.clip(fg, "evenodd"); else c.clip(cut, "evenodd");
+  c.drawImage(bmp, 0, 0, W, H); c.restore();
+  c.lineWidth = 2; c.strokeStyle = "#e4141e"; c.setLineDash([]); c.stroke(cut);
+  dc.pieces.forEach((p, i) => { const x = (p.b[0] - box[0]) * sc, y = (p.b[1] - box[1]) * sc; c.beginPath(); c.arc(x + 14, y + 14, 13, 0, 7); c.fillStyle = "#106030"; c.fill();
+    c.fillStyle = "#fff"; c.font = "800 15px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(i + 1), x + 14, y + 15); });
+  const png = await cv.convertToBlob({ type: "image/png" });
+  const PB = G.bounds(dc.cut);
+  post("analysis", { vay: { opt: o, dpiGoc: vay.dpiGoc, dpiAnh: vay.dpiAnh, pieces: dc.pieces.map((p) => ({ w: p.b[2] - p.b[0], h: p.b[3] - p.b[1], a: p.a })) }, PB, VB: box, els: [], plateCands: [], plateIdx: 0, bien: [], png, nImg: cap.images.length, nText: cap.glyphs.length });
+}
+async function buildVay(m) {
+  const o = { ...vay.opt, dpi: vay.dpiGoc }, dc = vay.dc, nhieu = dc.pieces.length > 1, zipFiles = [], sheets = [], tps = [];
+  const mat = `Fomex ${o.day}`, mau = (o.mauVien || "#ffffff").toLowerCase();
+  const L = [`PHIẾU BÓC TÁCH — ${m.ma} · Biển vẫy cầm tay`, `Vật liệu: ${mat} trắng · in UV CMYK (không lót trắng) · cắt bế theo viền`,
+    `Viền ${+o.vien ? o.vien + "mm quanh phần in" : "trùng mép phần in"}${+o.vien ? ` · màu viền ${mau === "#ffffff" ? "trắng (không in)" : mau}` : ""}`,
+    `File in ${o.dpi}dpi${vay.dpiAnh && vay.dpiAnh < 100 ? ` — CẢNH BÁO: ảnh gốc trong file chỉ ~${Math.round(vay.dpiAnh)}dpi, in ra có thể mờ` : ""}`, ""];
+  for (const [i, p] of dc.pieces.entries()) {
+    prog(`Đang dựng file in biển ${i + 1}/${dc.pieces.length}…`, 0.05 + (0.8 * i) / dc.pieces.length);
+    await new Promise((r) => setTimeout(r, 0));
+    const x = V.vayXuat(mupdf, cap, p.g, dc.fgG, o), tag = nhieu ? `_B${i + 1}` : "";
+    const dxfPath = `05_CAT_FOMEX/${m.ma}${tag}_CAT-BE_${mat.replace(/\s+/g, "-")}.dxf`, tifPath = `04_IN_UV/${m.ma}${tag}_IN-UV_CMYK_${x.dpi}dpi.tif`;
+    zipFiles.push([dxfPath, x.dxf], [tifPath, x.tif]);
+    const cv = new OffscreenCanvas(x.prev.w, x.prev.h); cv.getContext("2d").putImageData(new ImageData(x.prev.rgba, x.prev.w, x.prev.h), 0, 0);
+    const png = await cv.convertToBlob({ type: "image/png" }); tps.push(png);
+    const w = p.b[2] - p.b[0], h = p.b[3] - p.b[1];
+    sheets.push({ mat: `${mat} · Biển ${i + 1}`, path: dxfPath, tif: tifPath, png, w, h, n: 1, du: 0, gap: 0, gom: [], nhom: "05_CAT_FOMEX", dpi: x.dpi, khung: [x.wmm, x.hmm], chuVi: x.chuVi });
+    L.push(`BIỂN ${i + 1}: khổ cắt ${w.toFixed(0)} × ${h.toFixed(0)} mm · đường cắt dài ${(x.chuVi / 1000).toFixed(2)} m`,
+      `  In: ${tifPath} (${x.W}×${x.H}px, khung ${x.wmm.toFixed(1)} × ${x.hmm.toFixed(1)} mm)`,
+      `  Cắt: ${dxfPath} — lớp CAT = đường cắt, lớp KHUNG-FILE-IN = khung file in (cùng gốc để cắt khớp hình in)`, "");
+  }
+  L.push("CÁCH LÀM: in UV file in lên tấm fomex → đặt khung KHUNG-FILE-IN của file cắt trùng khung in → cắt theo lớp CAT → dán cán cầm → KCS.");
+  zipFiles.push([`${m.ma}_phieu-boc-tach.txt`, L.join("\r\n")]);
+  prog("Đang vẽ phiếu sản xuất…", 0.9);
+  const tp = nhieu ? await ghepNgang(tps, sheets.map((s, i) => `Biển ${i + 1}`)) : tps[0];
+  const phieuPng = await renderPhieuVay({ ma: m.ma, kh: m.kh, ngay: m.ngay, opt: o, sheets, dpiAnh: vay.dpiAnh, mat });
+  prog("Đang nén gói .zip…", 0.94);
+  const zip = new self.JSZip(), root = zip.folder(m.ma);
+  for (const [n, d] of zipFiles) root.file(n, d);
+  for (const [i, s] of sheets.entries()) root.file(`xem-truoc/${m.ma}${nhieu ? "_B" + (i + 1) : ""}_in-va-duong-cat.png`, s.png);
+  root.file(`${m.ma}_PHIEU-SAN-XUAT.png`, phieuPng);
+  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+  lastFiles = zipFiles; lastMa = m.ma;
+  const files = zipFiles.map(([n, d]) => ({ path: n, size: typeof d === "string" ? d.length : d.byteLength }));
+  post("built", { vay: true, zip: blob, sheets, phieu: L, prints: [], thanhPham: tp, phieuPng, phieuPages: [phieuPng], files,
+    khoTxt: sheets.map((s) => `${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm`).join(" + "), nBien: sheets.length });
 }
 // ghép ảnh: thành phẩm các biển nằm ngang (có nhãn), trang phiếu xếp dọc
 async function ghepNgang(blobs, nhan) {

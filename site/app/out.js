@@ -23,6 +23,21 @@ export function dxf(g) {
   return L.join("\r\n") + "\r\n";
 }
 
+// DXF nhiều lớp: lops [{ten, mau (mã màu ACI), g}], H = chiều cao khung (mm) để lật trục Y cho mọi lớp cùng gốc
+export function dxfLop(lops, H) {
+  const L = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "4", "0", "ENDSEC",
+    "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", String(lops.length)];
+  for (const l of lops) L.push("0", "LAYER", "2", l.ten, "70", "0", "62", String(l.mau || 7), "6", "CONTINUOUS");
+  L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
+  for (const l of lops) for (const p of l.g) {
+    L.push("0", "POLYLINE", "8", l.ten, "66", "1", "10", "0", "20", "0", "30", "0", "70", "1");
+    for (const q of p) L.push("0", "VERTEX", "8", l.ten, "10", (q.X / G.SC).toFixed(3), "20", (H - q.Y / G.SC).toFixed(3), "30", "0");
+    L.push("0", "SEQEND", "8", l.ten);
+  }
+  L.push("0", "ENDSEC", "0", "EOF");
+  return L.join("\r\n") + "\r\n";
+}
+
 // ---------- màu ----------
 export function rgb2cmyk(r, g, b) { // 0..255 -> 4 bytes, nội suy 3 chiều trên LUT SWOP
   const N = LUT_N, T = lut(), s = (N - 1) / 255;
@@ -50,23 +65,23 @@ function rasterBox(g, ox, oy, res, W, H) { // chỉ quét trong khung của hìn
 }
 
 // ---------- TIF ----------
-function imageResources() {
+function imageResources(dpi = 300) {
   const parts = [];
   const blk = (id, data) => { const len = data.length, pad = len % 2; const a = new Uint8Array(4 + 2 + 2 + 4 + len + pad); const dv = new DataView(a.buffer); a.set([56, 66, 73, 77], 0); dv.setUint16(4, id); dv.setUint16(6, 0); dv.setUint32(8, len); a.set(data, 12); parts.push(a); };
-  const ri = new Uint8Array(16), dv = new DataView(ri.buffer); dv.setUint32(0, 300 << 16); dv.setUint16(4, 1); dv.setUint16(6, 2); dv.setUint32(8, 300 << 16); dv.setUint16(12, 1); dv.setUint16(14, 2); blk(1005, ri);
+  const ri = new Uint8Array(16), dv = new DataView(ri.buffer); dv.setUint32(0, dpi << 16); dv.setUint16(4, 1); dv.setUint16(6, 2); dv.setUint32(8, dpi << 16); dv.setUint16(12, 1); dv.setUint16(14, 2); blk(1005, ri);
   const nm = "Spot Color 1"; const pn = new Uint8Array(nm.length + 1); pn[0] = nm.length; for (let i = 0; i < nm.length; i++) pn[i + 1] = nm.charCodeAt(i); blk(1006, pn);
   const u = nm + "\0"; const un = new Uint8Array(4 + u.length * 2); const dvu = new DataView(un.buffer); dvu.setUint32(0, u.length); for (let i = 0; i < u.length; i++) dvu.setUint16(4 + i * 2, u.charCodeAt(i)); blk(1045, un);
   blk(1077, new Uint8Array([0, 0, 0, 1, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 2]));
   const tot = parts.reduce((s, p) => s + p.length, 0), out = new Uint8Array(tot); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
   return out;
 }
-export function tiff(W, H, px5) { // px5: Uint8Array W*H*5 (C,M,Y,K,Spot)
-  const ICCb = icc(), IR = imageResources(), soft = new TextEncoder().encode("An Tam Decor - Boc tach lop bien\0");
+export function tiff(W, H, px5, dpi = 300) { // px5: Uint8Array W*H*5 (C,M,Y,K,Spot)
+  const ICCb = icc(), IR = imageResources(dpi), soft = new TextEncoder().encode("An Tam Decor - Boc tach lop bien\0");
   const tags = [];
   const T = (tag, type, count, val) => tags.push({ tag, type, count, val });
   // val: số (SHORT/LONG) hoặc {data: Uint8Array}
   T(256, 4, 1, W); T(257, 4, 1, H); T(258, 3, 5, { shorts: [8, 8, 8, 8, 8] }); T(259, 3, 1, 1); T(262, 3, 1, 5);
-  T(273, 4, 1, 0); T(277, 3, 1, 5); T(278, 4, 1, H); T(279, 4, 1, W * H * 5); T(282, 5, 1, { rat: [300, 1] }); T(283, 5, 1, { rat: [300, 1] });
+  T(273, 4, 1, 0); T(277, 3, 1, 5); T(278, 4, 1, H); T(279, 4, 1, W * H * 5); T(282, 5, 1, { rat: [dpi, 1] }); T(283, 5, 1, { rat: [dpi, 1] });
   T(284, 3, 1, 1); T(296, 3, 1, 2); T(305, 2, soft.length, { data: soft }); T(338, 3, 1, 0);
   T(34377, 7, IR.length, { data: IR }); T(34675, 7, ICCb.length, { data: ICCb });
   tags.sort((a, b) => a.tag - b.tag);

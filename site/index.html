@@ -130,11 +130,15 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
 .btabs button.off{opacity:.5;text-decoration:line-through}.btabs .sl{background:var(--o);color:#fff;border-radius:20px;padding:0 7px;font-size:11px}
 .btabs label{margin:0 0 0 auto;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink);font-weight:600;cursor:pointer}
 .bnote{margin:0 0 8px;font-size:13px;color:var(--gt);font-weight:600}
+#v2 .grid[hidden]{display:none}.vstage img{display:block;max-width:100%;margin:0 auto}.vrow{display:grid;gap:6px;margin-bottom:14px}.vrow b{font-size:13px}.vrow select{max-width:280px}
+.vmau{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.vmau label,.vck{display:flex;gap:6px;align-items:center;margin:0;font-size:14px;color:var(--ink);font-weight:600;cursor:pointer}
+.vmau input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px}
+#vList .fr{border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
 .nm input{width:100%;border:1px solid var(--o);border-radius:6px;padding:3px 6px;font-size:13px;font-weight:600;background:var(--card)}
 @media(max-width:1000px){#v2 .grid{grid-template-columns:1fr}.tbl{max-height:none}}
 </style>
 <section class="view" id="v2">
-  <div class="grid">
+  <div class="grid" id="bien2">
     <div class="card">
       <h2>Tấm biển <span class="mut" id="dims" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
       <p class="bnote" id="bienNote" hidden></p><div class="btabs" id="bienTabs" hidden></div>
@@ -157,6 +161,25 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
       </div>
       <p class="note" id="note2"></p><div class="tbl"><table><thead><tr><th>#</th><th>Chi tiết</th><th>Nhóm</th><th>Vật liệu</th><th>Đệm·chân</th></tr></thead><tbody id="tb"></tbody></table></div>
       <div class="act"><button class="btn2" id="reset">Về mặc định theo loại biển</button><button class="btn" id="go" style="flex:1">Xuất file →</button></div>
+    </div>
+  </div>
+  <div class="grid" id="vay2" hidden>
+    <div class="card">
+      <h2>Biển vẫy cầm tay <span class="mut" id="vDims" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
+      <div class="stage chk vstage"><img id="vImg" alt="Thiết kế và đường cắt bế"></div>
+      <div class="legend"><span><i style="background:#e4141e"></i>Đường cắt bế</span><span>Ngoài đường đỏ không in · số xanh = thứ tự biển</span></div>
+    </div>
+    <div class="card">
+      <h2>Đường cắt bế</h2>
+      <div class="vrow"><b>Độ rộng viền</b><div class="seg" id="vVien"><button data-v="0">0mm</button><button data-v="1">1mm</button><button data-v="2">2mm</button><button data-v="3">3mm</button><button data-v="4">4mm</button><button data-v="5">5mm</button></div><small class="mut">0 = cắt trùng mép phần in màu · 1–5mm = viền to hơn phần in</small></div>
+      <div class="vrow"><b>Màu viền</b><div class="vmau"><label><input type="radio" name="vMau" value="trang"> Trắng (không in)</label><label><input type="radio" name="vMau" value="mau"> Màu <input type="color" id="vMauC" value="#ffd400" aria-label="Màu viền"></label></div></div>
+      <div class="vrow"><b>Làm mịn đường cắt</b><select id="vMuot"><option value="0">Không (bám sát hình)</option><option value="4">Nhẹ</option><option value="8">Vừa</option><option value="15">Mạnh</option></select><small class="mut">Vòng qua các khe nhỏ (lá rau, tóc, chi tiết sát nhau) thành 1 nét mềm, dễ cắt và đẹp hơn</small></div>
+      <div class="vrow"><b>Gom chi tiết rời</b><select id="vGom"><option value="0">Không gom</option><option value="3">Cách nhau dưới 6mm</option><option value="6">Cách nhau dưới 12mm</option><option value="10">Cách nhau dưới 20mm</option></select><small class="mut">Nối các mảng rời gần nhau (chữ, ngôi sao…) vào cùng 1 biển</small></div>
+      <div class="vrow"><label class="vck"><input type="checkbox" id="vNen"> Bỏ nền trắng của ảnh</label><small class="mut">Bỏ tích nếu thiết kế có viền trắng sát mép cần giữ</small></div>
+      <div class="vrow"><b>Tấm fomex</b><select id="vDay"><option>3mm</option><option>5mm</option><option>8mm</option></select></div>
+      <p class="note" id="vWarn"></p>
+      <div id="vList"></div>
+      <div class="act"><button class="btn" id="vGo" style="flex:1">Xuất file →</button></div>
     </div>
   </div>
 </section>
@@ -290,7 +313,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const DEF_SET = { gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false, loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5 };
 const DEF_KHO = [{ ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" }, { ten: "Mica xanh lá", hex: "#4caf3c" }, { ten: "Mica trắng sữa", hex: "#ffffff" }];
-const LOAI = [["re", "Giá rẻ", "Nền alu in UV · số nổi mica"], ["trung_alu", "Trung ALU", "Đế · lót · nền alu · nổi"], ["trung_inox", "Trung INOX", "Nền INOX thủng · giữ lõi"], ["led", "Đèn LED", "Viền rỗng · dẫn đèn · chân sáng"]];
+const LOAI = [["re", "Giá rẻ", "Nền alu in UV · số nổi mica"], ["trung_alu", "Trung ALU", "Đế · lót · nền alu · nổi"], ["trung_inox", "Trung INOX", "Nền INOX thủng · giữ lõi"], ["led", "Đèn LED", "Viền rỗng · dẫn đèn · chân sáng"], ["vay", "Biển vẫy cầm tay", "Fomex in UV · cắt bế theo viền"]];
 const NHOM = [["noi", "Nổi"], ["panel", "Tấm nền phụ"], ["in", "In UV lên nền"], ["bo", "Bỏ qua"]];
 const S = Object.assign({}, DEF_SET, store.get("bt_set", {}));
 let kho = store.get("bt_kho", DEF_KHO);
@@ -319,7 +342,9 @@ worker.onmessage = (ev) => {
 // ---------- bước 1 ----------
 $("#types").innerHTML = LOAI.map(([k, t, d]) => `<button class="ty${k === loai ? " on" : ""}" data-k="${k}"><b>${t}</b><small>${d}</small></button>`).join("");
 $("#types").onclick = (e) => { const b = e.target.closest(".ty"); if (!b) return; setLoai(b.dataset.k); };
-function setLoai(k) { loai = k; store.set("bt_loai", k); for (const b of document.querySelectorAll(".ty")) b.classList.toggle("on", b.dataset.k === k); if (A) worker.postMessage({ type: "defaults", loai, kho, S }); fillMatOptions(); }
+function setLoai(k) { loai = k; store.set("bt_loai", k); for (const b of document.querySelectorAll(".ty")) b.classList.toggle("on", b.dataset.k === k);
+  if (A && (k === "vay") !== !!A.vay) { if (lastBytes) openBytes(); return; } // đổi giữa biển vẫy và biển số: đọc lại file theo kiểu mới
+  if (A && !A.vay) worker.postMessage({ type: "defaults", loai, kho, S }); fillMatOptions(); }
 const drop = $("#drop");
 $("#pick").onclick = () => $("#file").click();
 $("#file").onchange = (e) => e.target.files[0] && openFile(e.target.files[0]);
@@ -330,13 +355,17 @@ async function openFile(f) {
   fileName = f.name; $("#err1").style.display = "none"; progTarget = 1;
   if (!/\.(ai|pdf)$/i.test(f.name)) { $("#err1").style.display = "block"; $("#err1").textContent = "Cần file .ai hoặc .pdf (file .rar/.zip anh giải nén trước)."; return; }
   const ma = $("#ma"); if (ma.value === "DON-01") ma.value = f.name.replace(/\.(ai|pdf)$/i, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24).toUpperCase();
-  const bytes = await f.arrayBuffer();
-  worker.postMessage({ type: "open", bytes, loai, kho, S }, [bytes]);
+  lastBytes = await f.arrayBuffer();
+  openBytes();
 }
+let lastBytes = null;
+function openBytes() { const bytes = lastBytes.slice(0); progTarget = 1; worker.postMessage({ type: "open", bytes, loai, kho, S, vay: vayOpt }, [bytes]); }
 
 // ---------- bước 2 ----------
 function onAnalysis(m) {
   A = m; els = m.els; sel = new Set(); renaming = null; note2(); progEl(1).box.classList.remove("on");
+  $("#bien2").hidden = !!m.vay; $("#vay2").hidden = !m.vay;
+  if (m.vay) { $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`; renderVay(m); go(2); return; }
   const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = URL.createObjectURL(m.png);
   $("#dims").textContent = `· ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm · ${els.length} chi tiết · đã bỏ ${m.nImg} ảnh hiệu ứng`;
   $("#plateSel").innerHTML = (m.plateIdx < 0 ? `<option value="-1" selected>Tự chọn · ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm</option>` : "") + m.plateCands.map((c, i) => `<option value="${i}"${i === m.plateIdx ? " selected" : ""}>${c.w.toFixed(0)} × ${c.h.toFixed(0)} mm</option>`).join("");
@@ -354,6 +383,30 @@ function renderBien(m) {
     (bs.length > 1 ? `<label><input type="checkbox" id="bienOn"${bs[m.cur].on ? " checked" : ""}> Làm biển ${m.cur + 1}</label>` : "");
   const on = $("#bienOn"); if (on) on.onchange = () => { bs[m.cur].on = on.checked; worker.postMessage({ type: "bienOn", idx: m.cur, on: on.checked }); renderBien(m); };
 }
+// ---------- biển vẫy cầm tay ----------
+let vayOpt = Object.assign({ vien: 3, mauVien: "#ffffff", boNenTrang: true, gom: 3, muot: 8, day: "5mm" }, store.get("bt_vay", {}));
+function renderVay(m) {
+  const v = m.vay, o = v.opt;
+  $("#vImg").src = URL.createObjectURL(m.png);
+  $("#vDims").textContent = `· ${v.pieces.length} biển · ${v.pieces.map((p) => `${p.w.toFixed(0)}×${p.h.toFixed(0)}`).join(" + ")} mm (khổ cắt)`;
+  for (const b of $("#vVien").children) b.classList.toggle("on", +b.dataset.v === +o.vien);
+  const mau = (o.mauVien || "#ffffff").toLowerCase() !== "#ffffff";
+  for (const r of document.querySelectorAll("[name=vMau]")) r.checked = r.value === (mau ? "mau" : "trang");
+  if (mau) $("#vMauC").value = o.mauVien;
+  $("#vGom").value = String(o.gom); $("#vMuot").value = String(o.muot ?? 8); $("#vNen").checked = !!o.boNenTrang; $("#vDay").value = o.day;
+  $("#vWarn").textContent = v.dpiAnh && v.dpiAnh < 100 ? `Ảnh trong file chỉ khoảng ${Math.round(v.dpiAnh)}dpi so với khổ biển — in ra có thể hơi mờ. Nên xin sale file ảnh nét hơn.` : "";
+  $("#vList").innerHTML = v.pieces.map((p, i) => `<div class="fr"><span><b>Biển ${i + 1}</b><small>Khổ cắt ${p.w.toFixed(0)} × ${p.h.toFixed(0)} mm · ${(p.a / 1e4).toFixed(0)} dm²</small></span></div>`).join("");
+}
+let vayT = 0;
+function setVay(x) { Object.assign(vayOpt, x); store.set("bt_vay", vayOpt); if (!A || !A.vay) return; clearTimeout(vayT); vayT = setTimeout(() => { progTarget = 1; worker.postMessage({ type: "vayOpt", vay: vayOpt }); }, 150); }
+$("#vVien").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) { for (const x of $("#vVien").children) x.classList.toggle("on", x === b); setVay({ vien: +b.dataset.v }); } };
+for (const r of document.querySelectorAll("[name=vMau]")) r.onchange = () => setVay({ mauVien: r.value === "mau" ? $("#vMauC").value : "#ffffff" });
+$("#vMauC").oninput = () => { document.querySelector("[name=vMau][value=mau]").checked = true; setVay({ mauVien: $("#vMauC").value }); };
+$("#vGom").onchange = () => setVay({ gom: +$("#vGom").value });
+$("#vMuot").onchange = () => setVay({ muot: +$("#vMuot").value });
+$("#vNen").onchange = () => setVay({ boNenTrang: $("#vNen").checked });
+$("#vDay").onchange = () => setVay({ day: $("#vDay").value });
+$("#vGo").onclick = () => $("#go").onclick();
 $("#bienTabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-b]"); if (!b || !A || +b.dataset.b === A.cur) return;
   progTarget = 1; worker.postMessage({ type: "bien", idx: +b.dataset.b, assign: assignAll(), nenMat: $("#nenMat").value });
@@ -416,7 +469,7 @@ $("#reset").onclick = () => worker.postMessage({ type: "defaults", loai, kho, S 
 // vẽ biển + khung chi tiết
 const cv = $("#cv"), cx = cv.getContext("2d");
 function draw() {
-  if (!A) return;
+  if (!A || A.vay) return;
   const box = cv.parentElement.clientWidth || 900, dpr = window.devicePixelRatio || 1;
   const V = A.VB || A.PB, W = V[2] - V[0] + 8, H = V[3] - V[1] + 8, s = box / W;
   cv.width = Math.round(box * dpr); cv.height = Math.round(H * s * dpr); cv.style.height = H * s + "px";
@@ -452,7 +505,7 @@ $("#go").onclick = () => {
 };
 function onBuilt(m) {
   progEl(3).box.classList.remove("on"); built = m;
-  $("#sheets").innerHTML = m.sheets.map((s, i) => `<div class="sheet"><h3>${esc(s.nhom)} · ${esc(s.mat)}<span>${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} dư x3` : ""}</span><button class="dl1" data-path="${esc(s.path)}">Tải DXF</button></h3><img id="sh${i}" alt="Xếp phôi ${esc(s.mat)}"></div>`).join("") +
+  $("#sheets").innerHTML = m.sheets.map((s, i) => `<div class="sheet"><h3>${esc(s.nhom)} · ${esc(s.mat)}<span>${s.dpi ? `khổ cắt ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · file in ${s.dpi}dpi, cùng khung với file cắt` : `${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} dư x3` : ""}`}</span>${s.tif ? `<button class="dl1" data-path="${esc(s.tif)}">Tải file in</button>` : ""}<button class="dl1" data-path="${esc(s.path)}">Tải DXF</button></h3><img id="sh${i}" alt="Xếp phôi ${esc(s.mat)}"></div>`).join("") +
     m.prints.map((p, i) => `<div class="sheet"><h3>04_IN_UV · ${esc(p.ten)}<span>${p.W} × ${p.H} px · 300dpi · in viền đen trước, đặt mica, rồi in màu</span></h3>
       <div class="pr2"><div><div class="pr2h"><b>① Viền đen định vị</b><small>K100 · không lót trắng</small><button class="dl1" data-path="${esc(p.vienPath)}">Tải TIF</button></div><div class="chk"><img id="pv${i}" alt="Viền đen định vị ${esc(p.ten)}"></div></div>
       <div><div class="pr2h"><b>② In màu</b><small>CMYK + lót trắng</small><button class="dl1" data-path="${esc(p.path)}">Tải TIF</button></div><div class="chk"><img id="pr${i}" alt="Xem trước file in ${esc(p.ten)}"></div></div></div></div>`).join("") +
@@ -462,7 +515,7 @@ function onBuilt(m) {
   $("#tp").src = URL.createObjectURL(m.thanhPham);
   $("#phieu").textContent = m.phieu.join("\n");
   renderFiles(m); renderPsx(m); saveHist(m);
-  $("#dl").disabled = false; $("#send").disabled = false; $("#dlMsg").textContent = `${m.nBien > 1 ? m.nBien + " biển · " : ""}${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
+  $("#dl").disabled = false; $("#send").disabled = false; $("#dlMsg").textContent = m.vay ? `${m.nBien} biển vẫy · ${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt + ${m.sheets.length} file in` : `${m.nBien > 1 ? m.nBien + " biển · " : ""}${(m.zip.size / 1048576).toFixed(1)} MB · ${m.sheets.length} file cắt · ${m.prints.length * 2} file in (màu + viền đen)`;
 }
 // Tải file: trang thường (GitHub Pages) dùng <a download>; khi chạy trong artifact claude.ai thì dùng capability "downloads".
 const inClaude = !!(window.claude && window.claude.use);
@@ -480,7 +533,7 @@ async function saveBlob(name, blob) {
 }
 $("#dl").onclick = () => { if (built) saveBlob(`${$("#ma").value.trim() || "DON"}_boc-tach.zip`, built.zip); };
 // danh sách file chia theo máy
-const MAY = { "01_LASER_MICA": "Máy laser · Mica", "02_CNC_ALU": "Máy CNC · Alu", "03_LASER_INOX": "Máy laser fiber · INOX", "04_IN_UV": "Máy in UV" };
+const MAY = { "01_LASER_MICA": "Máy laser · Mica", "02_CNC_ALU": "Máy CNC · Alu", "03_LASER_INOX": "Máy laser fiber · INOX", "04_IN_UV": "Máy in UV", "05_CAT_FOMEX": "Máy cắt · Fomex" };
 const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
 function renderFiles(m) {
   const sheetOf = new Map(m.sheets.map((s) => [s.path, s])), printOf = new Map(m.prints.map((p) => [p.path, p])), vienOf = new Map(m.prints.map((p) => [p.vienPath, p]));
@@ -777,7 +830,7 @@ function preAnalyse(f, lo) {
       const m = ev.data;
       if (m.type === "error") { clearTimeout(to); w.terminate(); no(new Error(m.msg)); }
       else if (m.type === "analysis") { clearTimeout(to); w.terminate();
-        ok({ thumb: await b2u(await thumbOf(m.png, 300, 0.75)), kho: (m.bien && m.bien.length > 1 ? `${m.bien.reduce((t, b) => t + b.qty, 0)} biển: ` + m.bien.map((b) => `${b.w.toFixed(0)} × ${b.h.toFixed(0)}${b.qty > 1 ? " ×" + b.qty : ""}`).join(" + ") + " mm" : `${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm${m.bien && m.bien[0] && m.bien[0].qty > 1 ? " ×" + m.bien[0].qty : ""}`), n: m.bien && m.bien.length > 1 ? m.bien.reduce((t, b) => t + b.n, 0) : m.els.length, at: new Date().toISOString() }); }
+        ok({ thumb: await b2u(await thumbOf(m.png, 300, 0.75)), kho: m.vay ? `${m.vay.pieces.length} biển vẫy: ` + m.vay.pieces.map((p) => `${p.w.toFixed(0)} × ${p.h.toFixed(0)}`).join(" + ") + " mm" : (m.bien && m.bien.length > 1 ? `${m.bien.reduce((t, b) => t + b.qty, 0)} biển: ` + m.bien.map((b) => `${b.w.toFixed(0)} × ${b.h.toFixed(0)}${b.qty > 1 ? " ×" + b.qty : ""}`).join(" + ") + " mm" : `${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm${m.bien && m.bien[0] && m.bien[0].qty > 1 ? " ×" + m.bien[0].qty : ""}`), n: m.vay ? m.vay.pieces.length : m.bien && m.bien.length > 1 ? m.bien.reduce((t, b) => t + b.n, 0) : m.els.length, at: new Date().toISOString() }); }
     };
     const bytes = await f.arrayBuffer(); w.addEventListener("message", (ev) => { if (ev.data.type === "ready") w.postMessage({ type: "open", bytes, loai: lo || loai, kho, S }, [bytes]); }, { once: true });
   });

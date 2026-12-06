@@ -6,7 +6,7 @@ import * as R from "./rules.js";
 const W = 1654, M = 70, GREEN = "#106030", INK = "#17211b", MUT = "#5b6b61", LINE = "#c9d6cd", SOFT = "#eef5f0";
 const FONT = (w, px) => `${w} ${px}px "Segoe UI", "Be Vietnam Pro", Arial, sans-serif`;
 const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua" };
-const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_INOX": "Laser fiber INOX", "04_IN_UV": "In UV" };
+const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_INOX": "Laser fiber INOX", "04_IN_UV": "In UV", "05_CAT_FOMEX": "Cắt fomex" };
 
 function lopLap(loai, A, S, ranh) { // thứ tự lắp từ dưới lên
   const nen = A.nenMat;
@@ -122,5 +122,44 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
     c.fillStyle = MUT; c.font = FONT(700, 22); c.textAlign = "center"; c.fillText(t, x + sw / 2, y + 30);
     c.font = FONT(400, 18); c.fillText("Ký, ghi ngày", x + sw / 2, y + 122);
   });
+  return await cv.convertToBlob({ type: "image/png" });
+}
+
+// Phiếu sản xuất biển vẫy cầm tay (A4 dọc 200dpi): ảnh in + đường cắt từng biển, bảng khổ cắt, các bước có ô tích.
+export async function renderPhieuVay({ ma, kh, ngay, opt, sheets, dpiAnh, mat }) {
+  const H = 2339, cv = new OffscreenCanvas(W, H), c = cv.getContext("2d");
+  c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.textBaseline = "middle";
+  c.fillStyle = GREEN; c.fillRect(0, 0, W, 170);
+  c.fillStyle = "#fff"; c.font = FONT(800, 46); c.textAlign = "left"; c.fillText("PHIẾU SẢN XUẤT · BIỂN VẪY CẦM TAY", M, 62);
+  c.font = FONT(500, 26); c.fillText(fit(c, `Khách: ${kh || "—"}   ·   ${sheets.length} biển   ·   ${mat} trắng   ·   ${ngay}`, W - 2 * M - 520), M, 122);
+  c.textAlign = "right"; c.font = FONT(800, 44); c.fillText(fit(c, ma, 560), W - M, 62);
+  c.font = FONT(500, 24); c.fillText("An Tâm Decor · Bóc Tách Lớp Biển", W - M, 122);
+  let y = 200;
+  // ---- ảnh từng biển (đường đỏ = đường cắt) ----
+  const n = sheets.length, gap = 30, cw = (W - 2 * M - gap * (n - 1)) / n, ch = 820;
+  for (const [i, s] of sheets.entries()) {
+    const bm = await createImageBitmap(s.png), sc = Math.min(cw / bm.width, (ch - 50) / bm.height), w = bm.width * sc, h = bm.height * sc, x = M + i * (cw + gap);
+    c.fillStyle = SOFT; c.fillRect(x, y, cw, ch);
+    c.drawImage(bm, x + (cw - w) / 2, y + 40 + (ch - 50 - h) / 2, w, h);
+    c.fillStyle = GREEN; c.font = FONT(800, 26); c.textAlign = "left"; c.fillText(`Biển ${i + 1} · ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm`, x + 14, y + 24);
+  }
+  y += ch + 50;
+  const h2 = (t) => { c.fillStyle = GREEN; c.font = FONT(800, 28); c.textAlign = "left"; c.fillText(t, M, y); y += 44; };
+  h2("QUY CÁCH");
+  const vien = +opt.vien ? `${opt.vien}mm quanh phần in · màu ${opt.mauVien.toLowerCase() === "#ffffff" ? "trắng (không in)" : opt.mauVien}` : "Trùng mép phần in";
+  const vienMuot = vien + (+opt.muot ? ` · làm mịn ${({ 4: "nhẹ", 8: "vừa", 15: "mạnh" })[+opt.muot] || opt.muot + "mm"}` : "");
+  const rows = [["Vật liệu", `${mat} trắng`], ["Viền cắt", vienMuot], ["In UV", `CMYK, không lót trắng, ${opt.dpi}dpi, in tràn 1,5mm ra ngoài đường cắt`],
+    ["Đường cắt", sheets.map((s, i) => `B${i + 1}: ${(s.chuVi / 1000).toFixed(2)} m`).join(" · ")]];
+  if (dpiAnh && dpiAnh < 100) rows.push(["Lưu ý", `Ảnh gốc trong file chỉ ~${Math.round(dpiAnh)}dpi — in ra có thể hơi mờ, nên xin sale file ảnh nét hơn`]);
+  for (const [k, v] of rows) { c.fillStyle = MUT; c.font = FONT(700, 23); c.fillText(k, M + 6, y); c.fillStyle = k === "Lưu ý" ? "#c2410c" : INK; c.font = FONT(500, 23); c.fillText(fit(c, v, W - 2 * M - 260), M + 250, y); y += 42; }
+  y += 24;
+  h2("CÁC BƯỚC SẢN XUẤT");
+  const steps = [["In UV", `In ${n > 1 ? "từng file" : "file"} 04_IN_UV lên tấm ${mat}`], ["Cắt bế", "Mở file 05_CAT_FOMEX: khớp lớp KHUNG-FILE-IN với khung in, cắt theo lớp CAT (màu đỏ)"],
+    ["Gắn cán", "Dán/bắt cán cầm mặt sau, giữa biển"], ["KCS", "Mép cắt không lộ trắng/lệch hình, màu in đúng, cán chắc"]];
+  for (const [k, t] of steps) { box(c, M + 6, y - 14, 28); c.fillStyle = GREEN; c.font = FONT(800, 23); c.fillText(k, M + 52, y); c.fillStyle = INK; c.font = FONT(500, 23); c.fillText(fit(c, t, W - 2 * M - 300), M + 300, y); y += 44; }
+  y = Math.max(y + 20, H - M - 150);
+  const sig = ["Người bóc tách", "Thợ in", "Thợ cắt", "KCS"], sw = (W - 2 * M - 3 * 24) / 4;
+  sig.forEach((t, i) => { const x = M + i * (sw + 24); c.strokeStyle = LINE; c.lineWidth = 2; c.strokeRect(x, y, sw, 140);
+    c.fillStyle = MUT; c.font = FONT(700, 22); c.textAlign = "center"; c.fillText(t, x + sw / 2, y + 30); c.font = FONT(400, 18); c.fillText("Ký, ghi ngày", x + sw / 2, y + 122); });
   return await cv.convertToBlob({ type: "image/png" });
 }
