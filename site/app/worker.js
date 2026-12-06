@@ -9,6 +9,7 @@ import { renderPhieuSX, renderPhieuVay, renderPhieuQR } from "./phieusx.js";
 import * as V from "./vay.js";
 import * as Q from "./qr.js";
 import * as O from "./out.js";
+import { xep } from "./xep.js";
 
 G.setClipper(self.ClipperLib);
 let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
@@ -419,21 +420,21 @@ async function buildQR(m) {
     tps.push(await veQR(f, h, o, { cut: false }));
     L.push("");
   }
-  // file cắt gương (theo màu) và đế: xếp hàng ngang cách 5mm
-  const hang = (ds, gap = 5) => { let x = 0; const out = []; for (const g of ds) { const b = G.bounds(g); out.push(G.translate(g, x - b[0], -b[1])); x += b[2] - b[0] + gap; } return out; };
+  // file cắt gương (theo màu) và đế: xếp phôi tiết kiệm (phôi nhỏ lấp vào lòng khung/viền rỗng)
+  const gap = (m.S && +m.S.gapLaser) || 3, khoTam = (m.S && +m.S.sheetW) || 600;
+  const xepPhoi = async (ds, ten) => { const pl = await xep(ds.map((g) => G.translate(g, 0, 0)), { gap, width: khoTam, res: 0.5, theoKhung: true, onTick: async () => { prog(`Xếp phôi ${ten}…`, 0.8); } }); return pl; };
   for (const loai of ["vang", "bac"]) {
     const ds = guongDs[loai].map((d) => d.g), de = o.guongDe === loai ? guongDeDs : [];
     if (!ds.length && !de.length) continue;
-    const bx = ds.length ? G.bounds(G.union(...ds)) : [0, 0, 0, 0];
-    const placed = [...ds, ...hang(de).map((g) => G.translate(g, bx[2] + (ds.length ? 10 : 0), 0))];
-    const all = G.union(...placed), b = G.bounds(all), matTen = Q.GUONG[loai], path = `01_LASER_MICA/${m.ma}_${slug(matTen)}.dxf`;
+    const matTen = Q.GUONG[loai], placed = await xepPhoi([...ds, ...de], matTen);
+    const b = G.bounds(G.union(...placed)), path = `01_LASER_MICA/${m.ma}_${slug(matTen)}.dxf`;
     zipFiles.push(ve(path, placed.flat(), b[3]));
-    sheets.push({ mat: matTen, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap: 5, gom: [], nhom: "01_LASER_MICA" });
+    sheets.push({ mat: matTen, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap, gom: [], nhom: "01_LASER_MICA" });
     L.push(`${matTen}: ${guongDs[loai].map((d) => d.ten).join(", ")}${de.length ? `${ds.length ? ", " : ""}${de.length} lớp gương đế (khe khớp đế)` : ""} — ${path}`);
   }
-  { const placed = hang(deDs), b = G.bounds(G.union(...placed)), matTen = Q.QR_DE[o.de], path = `01_LASER_MICA/${m.ma}_DE_${slug(matTen)}.dxf`;
+  { const matTen = Q.QR_DE[o.de], placed = await xepPhoi(deDs, matTen), b = G.bounds(G.union(...placed)), path = `01_LASER_MICA/${m.ma}_DE_${slug(matTen)}.dxf`;
     zipFiles.push(ve(path, placed.flat(), b[3]));
-    sheets.push({ mat: `${matTen} · đế`, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap: 5, gom: [], nhom: "01_LASER_MICA" });
+    sheets.push({ mat: `${matTen} · đế`, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap, gom: [], nhom: "01_LASER_MICA" });
     L.push(`Đế ${matTen}: ${placed.length} cái — ${path}`); }
   L.push("", "CÁCH LÀM: laser cắt mặt, gương, đế → in viền đen định vị, đặt mặt mica khớp viền, in màu → dán gương đúng vị trí → " +
     (o.guongDe ? "dán lớp gương lên đế (khe trùng) → " : "") + "cắm lưỡi mặt vào khe đế → KCS.");

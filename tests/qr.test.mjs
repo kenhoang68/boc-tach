@@ -9,6 +9,7 @@ import * as G from "../site/app/geom.js";
 import { capture, sampleShadeColors } from "../site/app/capture.js";
 import * as Q from "../site/app/qr.js";
 import * as TD from "../site/app/tiendo.js";
+import { xep } from "../site/app/xep.js";
 G.setClipper(createRequire(import.meta.url)("clipper-lib"));
 
 const FX = (n) => fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url));
@@ -31,9 +32,14 @@ test("QR mica trắng sữa: viền + khung QR gương vàng, đế có lớp g�
   // khe đế: rộng lưỡi + 0,2 × dày mặt 2mm + 0,2
   const lo = G.polys(h.de)[0].holes; assert.equal(lo.length, 1);
   const kb = G.bounds([lo[0]]); assert.ok(near(kb[2] - kb[0], 90.2, 0.05) && near(kb[3] - kb[1], 2.2, 0.05), `${kb[2] - kb[0]}×${kb[3] - kb[1]}`);
+  // tấm gương vàng: khung QR + lớp gương đế lấp vào lòng viền → khổ tấm = khổ viền
+  return xep([...f.mir.map((m) => m.g), h.de], { gap: 1, width: 600, res: 0.5, theoKhung: true }).then((pl) => {
+    const b = G.bounds(G.union(...pl)); assert.ok(b[2] <= 200.5 && b[3] <= 200.5, `tấm gương ${b[2]}×${b[3]}`);
+  }).then(() => {
   // mica trắng sữa: không lót trắng
   const p = Q.qrIn(mupdf, cap, f, h.mat, o); let trang = 0; for (let i = 0; i < p.W * p.H; i++) if (p.bytes[p.bytes.length - p.W * p.H * 5 + i * 5 + 4] !== 255) trang++;
   assert.equal(trang, 0);
+  });
 });
 
 test("QR mica nhám (cháo): 2 khung gương bạc, mặt fomex riêng, lót trắng chỉ dưới phần màu + ô QR", { skip: !existsSync(FX("qr2.ai")) && "thiếu tests/fixtures/qr2.ai" }, () => {

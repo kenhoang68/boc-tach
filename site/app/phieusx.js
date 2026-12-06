@@ -192,7 +192,7 @@ export async function renderPhieuQR({ ma, kh, ngay, o, M: MT, tp, faces, sheets,
   const cat = sheets.filter((s) => s.nhom === "01_LASER_MICA").map((s) => `${s.matTen}${s.n > 1 ? ` (${s.n} chi tiết)` : ""}`).join(" · ");
   const steps = [["Laser mica", fit(c, `Cắt ${cat}`, 1100)],
     ["In UV mặt", `In file viền đen định vị → đặt mặt mica khớp viền → in file màu${MT.lot ? " (có lót trắng)" : ""}`],
-    ["Dán gương", gs ? "Bóc màng, dán khung gương đúng vị trí trên mặt (file gương xếp đúng vị trí như trên mặt)" : "Không có chi tiết gương"],
+    ["Dán gương", gs ? "Bóc màng, dán khung/viền gương đúng vị trí như ảnh thành phẩm ở trên" : "Không có chi tiết gương"],
     ["Lắp đế", `${o.guongDe ? "Dán lớp gương lên đế, khe trùng nhau → " : ""}cắm lưỡi mặt vào khe đế (chặt tay, cần thì nhỏ keo)`]];
   if (o.fomex) steps.push(["Fomex tặng", "In file FOMEX-TANG → cắt khớp KHUNG-FILE-IN → dán băng dính 2 mặt phía sau"]);
   steps.push(["KCS", "Quét thử mã QR bằng điện thoại, màu in đúng, gương dán thẳng, mặt đứng vững trên đế"]);

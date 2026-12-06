@@ -2,12 +2,14 @@
 // ưu tiên chỗ không làm phình khổ đang dùng (lấp lòng khung, khe chữ), rồi thấp nhất, trái nhất.
 import * as G from "./geom.js";
 
-export async function xep(units, { gap = 1, width = 600, res = 0.8, onTick } = {}) {
+export async function xep(units, { gap = 1, width = 600, res = 0.8, onTick, theoKhung = false } = {}) {
   const n = units.length;
   if (!n) return [];
   const half = gap / 2 + res * 0.75;
   const Wsheet = Math.ceil(width / res);
-  const order = units.map((u, i) => i).sort((a, b) => G.area(units[b]) - G.area(units[a]));
+  // theoKhung: phôi có khổ ngoài to (khung/viền rỗng) đặt trước để phôi khác lấp vào lòng
+  const khung = (u) => { const b = G.bounds(u); return (b[2] - b[0]) * (b[3] - b[1]); };
+  const order = units.map((u, i) => i).sort(theoKhung ? (a, b) => khung(units[b]) - khung(units[a]) : (a, b) => G.area(units[b]) - G.area(units[a]));
   const placed = new Array(n);
   let occ = new Uint8Array(0), occH = 0, usedW = 0, usedH = 0;
   const grow = (h) => { if (h <= occH) return; const nh = Math.max(h, occH * 2, 256); const o = new Uint8Array(nh * Wsheet); o.set(occ); occ = o; occH = nh; };
