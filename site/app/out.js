@@ -1,5 +1,6 @@
 // Xuất file: DXF (R12, mm), TIF in UV (CMYK SWOP + Spot Color 1 = trắng), raster màu.
 import * as G from "./geom.js";
+import { catChung } from "./trung.js";
 import { LUT_N, LUT_B64, ICC_B64 } from "./assets.js";
 
 const b64 = (s) => { if (typeof atob === "function") { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; } return new Uint8Array(Buffer.from(s, "base64")); };
@@ -8,32 +9,27 @@ const lut = () => (LUT ||= b64(LUT_B64));
 const icc = () => (ICC ||= b64(ICC_B64));
 
 // ---------- DXF ----------
-export function dxf(g) {
+// chung = true: đoạn cắt trùng giữa các phôi chỉ xuất 1 lần (đường hở), xem trung.js
+export function dxf(g, chung = false) {
   // g: paths (mm*SC) đã dời về gốc 0; trục Y lật lên trên
-  const b = G.bounds(g), H = b[3];
-  const L = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "4", "0", "ENDSEC",
-    "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", "1", "0", "LAYER", "2", "CAT", "70", "0", "62", "1", "6", "CONTINUOUS", "0", "ENDTAB", "0", "ENDSEC",
-    "0", "SECTION", "2", "ENTITIES"];
-  for (const p of g) {
-    L.push("0", "POLYLINE", "8", "CAT", "66", "1", "10", "0", "20", "0", "30", "0", "70", "1");
-    for (const q of p) L.push("0", "VERTEX", "8", "CAT", "10", (q.X / G.SC).toFixed(3), "20", (H - q.Y / G.SC).toFixed(3), "30", "0");
-    L.push("0", "SEQEND", "8", "CAT");
-  }
-  L.push("0", "ENDSEC", "0", "EOF");
-  return L.join("\r\n") + "\r\n";
+  return dxfLop([{ ten: "CAT", mau: 1, g }], G.bounds(g)[3], chung);
 }
 
 // DXF nhiều lớp: lops [{ten, mau (mã màu ACI), g}], H = chiều cao khung (mm) để lật trục Y cho mọi lớp cùng gốc
-export function dxfLop(lops, H) {
+export function dxfLop(lops, H, chung = false) {
   const L = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "4", "0", "ENDSEC",
     "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", String(lops.length)];
   for (const l of lops) L.push("0", "LAYER", "2", l.ten, "70", "0", "62", String(l.mau || 7), "6", "CONTINUOUS");
   L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
-  for (const l of lops) for (const p of l.g) {
-    L.push("0", "POLYLINE", "8", l.ten, "66", "1", "10", "0", "20", "0", "30", "0", "70", "1");
-    for (const q of p) L.push("0", "VERTEX", "8", l.ten, "10", (q.X / G.SC).toFixed(3), "20", (H - q.Y / G.SC).toFixed(3), "30", "0");
-    L.push("0", "SEQEND", "8", l.ten);
-  }
+  const pl = (ten, pts, kin) => {
+    L.push("0", "POLYLINE", "8", ten, "66", "1", "10", "0", "20", "0", "30", "0", "70", kin ? "1" : "0");
+    for (const q of pts) L.push("0", "VERTEX", "8", ten, "10", (q.X / G.SC).toFixed(3), "20", (H - q.Y / G.SC).toFixed(3), "30", "0");
+    L.push("0", "SEQEND", "8", ten);
+  };
+  if (chung) {
+    const r = catChung(lops.flatMap((l) => l.g.map((p) => ({ p, lop: l.ten }))));
+    for (const l of lops) { for (const k of r.kin) if (k.lop === l.ten) pl(l.ten, k.p, true); for (const m of r.mo) if (m.lop === l.ten) pl(l.ten, m.pts, false); }
+  } else for (const l of lops) for (const p of l.g) pl(l.ten, p, true);
   L.push("0", "ENDSEC", "0", "EOF");
   return L.join("\r\n") + "\r\n";
 }

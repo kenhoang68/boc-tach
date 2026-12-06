@@ -10,6 +10,7 @@ import * as V from "./vay.js";
 import * as Q from "./qr.js";
 import * as O from "./out.js";
 import { xep } from "./xep.js";
+import { sauXep } from "./trung.js";
 
 G.setClipper(self.ClipperLib);
 let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
@@ -191,7 +192,7 @@ self.onmessage = async (ev) => {
       prog("Đang vẽ ảnh mô phỏng…", 0.88);
       const sheetPngs = [];
       for (const sh of out.sheets) {
-        const png = await drawSheet(sh); sheetPngs.push({ mat: sh.mat, path: `${R.nhomOf(sh.mat)}/${m.ma}_${sh.mat.replace(/\s+/g, "-").replace(/\+/g, "")}.dxf`, png, w: sh.w, h: sh.h, n: sh.n, du: sh.du, gap: sh.gap, gom: sh.gom, nhom: R.nhomOf(sh.mat) });
+        const png = await drawSheet(sh); sheetPngs.push({ mat: sh.mat, path: `${R.nhomOf(sh.mat)}/${m.ma}_${sh.mat.replace(/\s+/g, "-").replace(/\+/g, "")}.dxf`, png, w: sh.w, h: sh.h, n: sh.n, du: sh.du, gap: sh.gap, khe: sh.khe, gom: sh.gom, nhom: R.nhomOf(sh.mat) });
       }
       const printPngs = [];
       for (const p of out.prints) {
@@ -377,7 +378,7 @@ async function sendQR() {
 async function buildQR(m) {
   const an = qr.an, o = qr.opt, M = Q.QR_MAT[o.mat], nhieu = an.faces.length > 1, zipFiles = [], sheets = [], prints = [], tps = [];
   const slug = (t) => t.replace(/\s+/g, "-");
-  const ve = (path, g, H) => [path, O.dxfLop([{ ten: "CAT", mau: 1, g }], H)];
+  const ve = (path, g, H, chung = false) => [path, O.dxfLop([{ ten: "CAT", mau: 1, g }], H, chung)];
   const L = [`PHIẾU BÓC TÁCH — ${m.ma} · QR code để bàn`, `Mặt: ${M.ten}${M.lot ? " · in UV CMYK + lót trắng (nền trắng để trong)" : " · in UV CMYK, không lót trắng"} · lưỡi ${o.luoi}mm cắm đế`,
     `Đế: ${Q.QR_DE[o.de]}${o.guongDe ? ` + lớp ${Q.GUONG[o.guongDe]} khớp đế` : ""} · ${o.deW}×${o.deH}mm bo góc ${o.deR}mm, khe chính giữa`, ""];
   const guongDs = { vang: [], bac: [] }, deDs = [], guongDeDs = [];
@@ -422,19 +423,20 @@ async function buildQR(m) {
   }
   // file cắt gương (theo màu) và đế: xếp phôi tiết kiệm (phôi nhỏ lấp vào lòng khung/viền rỗng)
   const gap = (m.S && +m.S.gapLaser) || 3, khoTam = (m.S && +m.S.sheetW) || 600;
-  const xepPhoi = async (ds, ten) => { const pl = await xep(ds.map((g) => G.translate(g, 0, 0)), { gap, width: khoTam, res: 0.5, theoKhung: true, onTick: async () => { prog(`Xếp phôi ${ten}…`, 0.8); } }); return pl; };
+  const kieu = (m.S && m.S.xepKieu) || "cach";
+  const xepPhoi = async (ds, ten) => { const pl = await xep(ds.map((g) => G.translate(g, 0, 0)), { gap, width: khoTam, res: 0.5, theoKhung: true, onTick: async () => { prog(`Xếp phôi ${ten}…`, 0.8); } }); return sauXep(pl, { kieu, gap, res: 0.5 }); };
   for (const loai of ["vang", "bac"]) {
     const ds = guongDs[loai].map((d) => d.g), de = o.guongDe === loai ? guongDeDs : [];
     if (!ds.length && !de.length) continue;
-    const matTen = Q.GUONG[loai], placed = await xepPhoi([...ds, ...de], matTen);
+    const matTen = Q.GUONG[loai], { placed, khe, trung } = await xepPhoi([...ds, ...de], matTen);
     const b = G.bounds(G.union(...placed)), path = `01_LASER_MICA/${m.ma}_${slug(matTen)}.dxf`;
-    zipFiles.push(ve(path, placed.flat(), b[3]));
-    sheets.push({ mat: matTen, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap, gom: [], nhom: "01_LASER_MICA" });
+    zipFiles.push(ve(path, placed.flat(), b[3], trung));
+    sheets.push({ mat: matTen, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap, khe, gom: [], nhom: "01_LASER_MICA" });
     L.push(`${matTen}: ${guongDs[loai].map((d) => d.ten).join(", ")}${de.length ? `${ds.length ? ", " : ""}${de.length} lớp gương đế (khe khớp đế)` : ""} — ${path}`);
   }
-  { const matTen = Q.QR_DE[o.de], placed = await xepPhoi(deDs, matTen), b = G.bounds(G.union(...placed)), path = `01_LASER_MICA/${m.ma}_DE_${slug(matTen)}.dxf`;
-    zipFiles.push(ve(path, placed.flat(), b[3]));
-    sheets.push({ mat: `${matTen} · đế`, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap, gom: [], nhom: "01_LASER_MICA" });
+  { const matTen = Q.QR_DE[o.de], { placed, khe, trung } = await xepPhoi(deDs, matTen), b = G.bounds(G.union(...placed)), path = `01_LASER_MICA/${m.ma}_DE_${slug(matTen)}.dxf`;
+    zipFiles.push(ve(path, placed.flat(), b[3], trung));
+    sheets.push({ mat: `${matTen} · đế`, matTen, path, placed, w: b[2], h: b[3], n: placed.length, du: 0, gap, khe, gom: [], nhom: "01_LASER_MICA" });
     L.push(`Đế ${matTen}: ${placed.length} cái — ${path}`); }
   L.push("", "CÁCH LÀM: laser cắt mặt, gương, đế → in viền đen định vị, đặt mặt mica khớp viền, in màu → dán gương đúng vị trí → " +
     (o.guongDe ? "dán lớp gương lên đế (khe trùng) → " : "") + "cắm lưỡi mặt vào khe đế → KCS.");

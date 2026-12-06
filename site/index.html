@@ -133,7 +133,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
 #v2 .grid[hidden]{display:none}#v2 #qr2{grid-template-columns:minmax(0,1fr) minmax(0,480px)}.vstage img{display:block;max-width:100%;margin:0 auto}.vrow{display:grid;gap:6px;margin-bottom:14px}.vrow b{font-size:13px}.vrow select{max-width:280px}
 .vmau{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.vmau label,.vck{display:flex;gap:6px;align-items:center;margin:0;font-size:14px;color:var(--ink);font-weight:600;cursor:pointer}
 .vmau input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px}
-#vList .fr,#qList .fr{border:1px solid var(--line);border-radius:8px;margin-bottom:6px}#qList .fr{justify-content:space-between;flex-wrap:wrap}#qList select{max-width:200px}.qnum{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}.qnum input{width:72px}.qghi{font-size:13px;background:#eef5f0;color:#17211b;border-radius:8px;padding:8px 10px;margin-bottom:14px}
+#vList .fr,#qList .fr{border:1px solid var(--line);border-radius:8px;margin-bottom:6px}#qList .fr{justify-content:space-between;flex-wrap:wrap}#qList select{max-width:200px}.qnum{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}.qnum input{width:72px}.xkrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px}.xkrow select{max-width:300px}.xkrow small{flex-basis:100%}.qghi{font-size:13px;background:#eef5f0;color:#17211b;border-radius:8px;padding:8px 10px;margin-bottom:14px}
 .nm input{width:100%;border:1px solid var(--o);border-radius:6px;padding:3px 6px;font-size:13px;font-weight:600;background:var(--card)}
 @media(max-width:1000px){#v2 .grid,#v2 #qr2{grid-template-columns:1fr}.tbl{max-height:none}}
 </style>
@@ -160,6 +160,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
         <button class="btn2" id="bApply">Áp dụng</button><button class="btn2" id="bMerge" title="Gộp các chi tiết đang chọn thành 1">Gộp</button><button class="btn2" id="bSplit" title="Tách chi tiết đang chọn thành từng mảng rời (chi tiết đã gộp thì trả lại như cũ)">Tách</button><button class="btn2" id="bPlate" title="Lấy viền ngoài chi tiết đang chọn làm viền biển">Đặt làm viền biển</button>
       </div>
       <p class="note" id="note2"></p><div class="tbl"><table><thead><tr><th>#</th><th>Chi tiết</th><th>Nhóm</th><th>Vật liệu</th><th>Đệm·chân</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <div class="xkrow"><b>Xếp phôi laser</b><select class="xk" aria-label="Kiểu xếp phôi laser"><option value="cach">Cách nhau 1mm</option><option value="trung">Trùng cạnh – cắt chung, xoá cạnh thừa</option></select><small class="mut xkn"></small></div>
       <div class="act"><button class="btn2" id="reset">Về mặc định theo loại biển</button><button class="btn" id="go" style="flex:1">Xuất file →</button></div>
     </div>
   </div>
@@ -197,6 +198,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
       <div class="vrow"><b>Chi tiết gương trên mặt</b><div id="qList"></div></div>
       <div class="vrow"><label class="vck"><input type="checkbox" id="qFx"> Tặng kèm fomex 5mm</label><small class="mut">In 100% chi tiết, đáy phẳng, không đế, dán băng dính 2 mặt phía sau</small></div>
       <div class="vrow"><b>Lưỡi &amp; đế (mm)</b><div class="qnum"><label>Lưỡi rộng <input type="number" id="qLuoi" min="40" max="160" step="5"></label><label>Đế dài <input type="number" id="qDeW" min="60" max="300" step="5"></label><label>sâu <input type="number" id="qDeH" min="30" max="150" step="5"></label><label>bo góc <input type="number" id="qDeR" min="0" max="20" step="1"></label><label>hở khe <input type="number" id="qHo" min="0" max="1" step="0.05"></label></div><small class="mut">Lưỡi cao = dày đế (5mm, có lớp gương thì 7mm) · khe đế = lưỡi/độ dày mặt + hở khe</small></div>
+      <div class="xkrow"><b>Xếp phôi laser</b><select class="xk" aria-label="Kiểu xếp phôi laser"><option value="cach">Cách nhau 1mm</option><option value="trung">Trùng cạnh – cắt chung, xoá cạnh thừa</option></select><small class="mut xkn"></small></div>
       <div class="act"><button class="btn" id="qGo" style="flex:1">Xuất file →</button></div>
     </div>
   </div>
@@ -329,7 +331,7 @@ const AU = await import("./app/auth.js");
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-const DEF_SET = { gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false, loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5 };
+const DEF_SET = { gapLaser: 1, xepKieu: "cach", gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false, loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5 };
 const DEF_KHO = [{ ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" }, { ten: "Mica xanh lá", hex: "#4caf3c" }, { ten: "Mica trắng sữa", hex: "#ffffff" }];
 const LOAI = [["re", "Giá rẻ", "Nền alu in UV · số nổi mica"], ["trung_alu", "Trung ALU", "Đế · lót · nền alu · nổi"], ["trung_inox", "Trung INOX", "Nền INOX thủng · giữ lõi"], ["led", "Đèn LED", "Viền rỗng · dẫn đèn · chân sáng"], ["vay", "Biển vẫy cầm tay", "Fomex in UV · cắt bế theo viền"], ["qr", "QR code để bàn", "Mặt mica in UV · gương · đế"]];
 const NHOM = [["noi", "Nổi"], ["panel", "Tấm nền phụ"], ["in", "In UV lên nền"], ["bo", "Bỏ qua"]];
@@ -556,7 +558,7 @@ $("#go").onclick = () => {
 };
 function onBuilt(m) {
   progEl(3).box.classList.remove("on"); built = m;
-  $("#sheets").innerHTML = m.sheets.map((s, i) => `<div class="sheet"><h3>${esc(s.nhom)} · ${esc(s.mat)}<span>${s.dpi ? `khổ cắt ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · file in ${s.dpi}dpi, cùng khung với file cắt` : `${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} dư x3` : ""}`}</span>${s.tif ? `<button class="dl1" data-path="${esc(s.tif)}">Tải file in</button>` : ""}<button class="dl1" data-path="${esc(s.path)}">Tải DXF</button></h3><img id="sh${i}" alt="Xếp phôi ${esc(s.mat)}"></div>`).join("") +
+  $("#sheets").innerHTML = m.sheets.map((s, i) => `<div class="sheet"><h3>${esc(s.nhom)} · ${esc(s.mat)}<span>${s.dpi ? `khổ cắt ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · file in ${s.dpi}dpi, cùng khung với file cắt` : `${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · ${esc(s.khe || `cách ${s.gap}mm`)}${s.du ? ` · +${s.du} dư x3` : ""}`}</span>${s.tif ? `<button class="dl1" data-path="${esc(s.tif)}">Tải file in</button>` : ""}<button class="dl1" data-path="${esc(s.path)}">Tải DXF</button></h3><img id="sh${i}" alt="Xếp phôi ${esc(s.mat)}"></div>`).join("") +
     m.prints.map((p, i) => `<div class="sheet"><h3>04_IN_UV · ${esc(p.ten)}<span>${p.W} × ${p.H} px · 300dpi · in viền đen trước, đặt mica, rồi in màu</span></h3>
       <div class="pr2"><div><div class="pr2h"><b>① Viền đen định vị</b><small>K100 · không lót trắng</small><button class="dl1" data-path="${esc(p.vienPath)}">Tải TIF</button></div><div class="chk"><img id="pv${i}" alt="Viền đen định vị ${esc(p.ten)}"></div></div>
       <div><div class="pr2h"><b>② In màu</b><small>${p.lot === false ? "CMYK, không lót trắng" : "CMYK + lót trắng"}</small><button class="dl1" data-path="${esc(p.path)}">Tải TIF</button></div><div class="chk"><img id="pr${i}" alt="Xem trước file in ${esc(p.ten)}"></div></div></div></div>`).join("") +
@@ -933,6 +935,15 @@ function renderSet() {
   $("#ranhList").innerHTML = ranhList.map((r, i) => `<div class="kr"><span class="mut" style="font-size:12px;text-align:center">${r.w}×${r.h}</span><input type="text" value="${esc(r.ten)}" data-ri="${i}" aria-label="Tên mẫu rãnh"><button class="btn2" data-rdel="${i}" aria-label="Xoá mẫu">✕</button></div>`).join("") || '<p class="mut" style="margin:0">Chưa có mẫu rãnh.</p>';
   $("#params").innerHTML = PARAMS.map(([k, t]) => `<div><label for="p_${k}">${t}</label><input id="p_${k}" type="number" step="any" value="${S[k]}" data-k="${k}"></div>`).join("");
 }
+// kiểu xếp phôi laser: cách khe / trùng cạnh (cắt chung đường)
+function renderXK() {
+  for (const e of document.querySelectorAll(".xk")) { e.value = S.xepKieu === "trung" ? "trung" : "cach"; e.options[0].text = `Cách nhau ${S.gapLaser}mm`; }
+  for (const e of document.querySelectorAll(".xkn")) e.textContent = S.xepKieu === "trung"
+    ? "Phôi cạnh thẳng ép sát nhau, đoạn trùng chỉ cắt 1 lần → laser chạy ít hơn. Cạnh cong/chữ vẫn giữ khe. CNC alu luôn giữ khe dao."
+    : "Mỗi phôi cắt riêng 1 vòng kín, cách nhau theo khe laser trong Cài đặt.";
+}
+document.addEventListener("change", (e) => { if (e.target.classList?.contains("xk")) { S.xepKieu = e.target.value; store.set("bt_set", S); renderXK(); } });
+renderXK();
 $("#openSet").onclick = () => { renderSet(); $("#dlg").showModal(); };
 $("#kho").oninput = (e) => { const i = e.target.dataset.i; if (i != null) kho[i][e.target.dataset.f] = e.target.value; };
 $("#kho").onclick = (e) => { const d = e.target.dataset.del; if (d != null) { kho.splice(+d, 1); renderSet(); } };
@@ -950,7 +961,7 @@ $("#ranhFile").onchange = async (e) => {
 $("#khoAdd").onclick = () => { kho.push({ ten: "Mica màu mới", hex: "#3366cc" }); renderSet(); };
 $("#params").oninput = (e) => { const k = e.target.dataset.k; if (k) S[k] = parseFloat(e.target.value) || 0; };
 $("#setReset").onclick = () => { Object.assign(S, DEF_SET); kho = JSON.parse(JSON.stringify(DEF_KHO)); ranhList = JSON.parse(JSON.stringify(R.DEFAULT_RANH)); ranhChon = 0; renderSet(); };
-$("#setClose").onclick = () => { store.set("bt_set", S); store.set("bt_kho", kho); store.set("bt_ranh", ranhList); store.set("bt_ranhChon", ranhChon); $("#dlg").close(); fillMatOptions(); renderAll(); };
+$("#setClose").onclick = () => { store.set("bt_set", S); store.set("bt_kho", kho); store.set("bt_ranh", ranhList); store.set("bt_ranhChon", ranhChon); $("#dlg").close(); fillMatOptions(); renderAll(); renderXK(); };
 fillMatOptions();
 }
 </script>

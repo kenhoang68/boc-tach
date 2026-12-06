@@ -2,13 +2,14 @@
 import * as G from "./geom.js";
 import { xep } from "./xep.js";
 import * as O from "./out.js";
+import { sauXep } from "./trung.js";
 
 export const DEFAULT_KHO = [
   { ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" },
   { ten: "Mica xanh lá", hex: "#4caf3c" }, { ten: "Mica trắng sữa", hex: "#ffffff" },
 ];
 export const DEFAULT_SET = {
-  gapLaser: 1, gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false,
+  gapLaser: 1, xepKieu: "cach", gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false,
   loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5,
 };
 // Mẫu rãnh dây nguồn LED mặc định (từ file "mica trang sua .dxf" của xưởng): toạ độ mm tính từ tâm đế, Y hướng xuống.
@@ -409,11 +410,12 @@ async function xuatGoi(bs, loai, S, maDon, onProg) {
       if (mat.startsWith("Mica")) for (const q of G.polys(p.g)) if (nho(q.g, S)) { units.push(q.g, q.g); du += 2; }
     }
     const gap = isAlu(mat) ? S.gapCNC : S.gapLaser;
-    const placed = await xep(units, { gap, width: S.sheetW, res: 0.8, onTick: async (i, n) => { if (i % 3 === 0) await onProg(`Xếp phôi ${mat}: ${i}/${n}`, (done + i / n) / total); } });
+    const xp = await xep(units, { gap, width: S.sheetW, res: 0.8, onTick: async (i, n) => { if (i % 3 === 0) await onProg(`Xếp phôi ${mat}: ${i}/${n}`, (done + i / n) / total); } });
+    const { placed, khe, trung } = sauXep(xp, { kieu: isAlu(mat) ? "cach" : S.xepKieu, gap, res: 0.8 }); // CNC alu luôn giữ khe dao
     const all = [].concat(...placed); const b = G.bounds(all);
     const fn = `${nhomOf(mat)}/${maDon}_${mat.replace(/\s+/g, "-").replace(/\+/g, "")}.dxf`;
-    zipFiles.push([fn, O.dxf(all)]);
-    sheets.push({ mat, placed, w: b[2], h: b[3], n: units.length, du, gap, gom: [...new Set(ps.map((p) => p.ma))] });
+    zipFiles.push([fn, O.dxf(all, trung)]);
+    sheets.push({ mat, placed, w: b[2], h: b[3], n: units.length, du, gap, khe, gom: [...new Set(ps.map((p) => p.ma))] });
     done++;
   }
   for (const p of prints) {
@@ -442,7 +444,7 @@ async function xuatGoi(bs, loai, S, maDon, onProg) {
     L.pop();
   }
   L.push("", nhieu ? "FILE CẮT (chung cả đơn, phôi cùng vật liệu xếp chung tấm):" : "FILE CẮT:");
-  for (const s of sheets) L.push(`  ${nhomOf(s.mat)}/${s.mat}: ${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · cách ${s.gap}mm${s.du ? ` · +${s.du} chi tiết nhỏ dư (x3)` : ""}`);
+  for (const s of sheets) L.push(`  ${nhomOf(s.mat)}/${s.mat}: ${s.n} phôi · khổ ${s.w.toFixed(0)} × ${s.h.toFixed(0)} mm · ${s.khe || `cách ${s.gap}mm`}${s.du ? ` · +${s.du} chi tiết nhỏ dư (x3)` : ""}`);
   if (prints.length) { L.push("", "FILE IN UV (CMYK SWOP 300dpi + Spot Color 1 = trắng):"); for (const p of prints) L.push(`  ${p.ten}: ${p.W}×${p.H}px + file viền đen định vị (K100, không lót trắng, nét ${S.vienDen ?? 0.5}mm, cùng khung)${p.qty > 1 ? ` — in ${p.qty} lần` : ""}`);
     L.push("  Cách in: in file viền đen trước -> đặt mica đã cắt khớp viền -> in file màu cùng gốc toạ độ."); }
   if (loai === "led" && !bs.every((b) => b.ranhNote)) L.push("", "LƯU Ý: đế LED không khoét rãnh dây nguồn.");
