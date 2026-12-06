@@ -9,7 +9,7 @@ export const DEFAULT_KHO = [
   { ten: "Mica xanh lá", hex: "#4caf3c" }, { ten: "Mica trắng sữa", hex: "#ffffff" },
 ];
 export const DEFAULT_SET = {
-  gapLaser: 1, xepKieu: "cach", gapCNC: 4, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false,
+  gapLaser: 1, xepKieu: "cach", gapCNC: 2, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false,
   loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5,
 };
 // Mẫu rãnh dây nguồn LED mặc định (từ file "mica trang sua .dxf" của xưởng): toạ độ mm tính từ tâm đế, Y hướng xuống.

@@ -110,8 +110,8 @@ test("Loan · Trung ALU", { skip: !has("loan.ai") && "thiếu tests/fixtures/loa
       assert.ok(k > 0, "có nét đen"); assert.equal(other, 0, "chỉ kênh K"); assert.equal(white, 0, "không lót trắng");
     }
   });
-  await t.test("phôi alu cách 4mm", () => {
-    for (const s of out.sheets.filter((s) => s.mat.startsWith("Alu"))) assert.equal(s.gap, 4);
+  await t.test("phôi alu cách 2mm (= dao CNC to nhất)", () => {
+    for (const s of out.sheets.filter((s) => s.mat.startsWith("Alu"))) assert.equal(s.gap, 2);
   });
 });
 
