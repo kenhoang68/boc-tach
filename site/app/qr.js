@@ -61,7 +61,8 @@ export function qrPhanTich(cap, tenFile = "") {
   const faces = nhom.map((n, k) => {
     const nen = n.ds.filter((d) => d.s.kind !== "stroke"), net = sh.filter(({ s, b }) => s.kind === "stroke" && giong(b, n.b, 3));
     const vienGuong = net.filter(({ s }) => s.width >= 1); // nét dày chạy theo mép mặt = viền bao mặt
-    let g = G.union(...(nen.length ? nen : n.ds).map((d) => geomOf(d.s)), ...vienGuong.map((d) => geomOf(d.s)));
+    // mặt = hình nền (nét viền không làm mặt to ra: viền gương cùng cỡ, đặt đè lên mặt)
+    let g = G.union(...(nen.length ? nen.map((d) => geomOf(d.s)) : n.ds.map((d) => G.fromRings(d.s.rings, false))));
     g = G.clean(G.outerOnly(g), 0.02);
     const fb = G.bounds(g);
     const anh = imgs.filter((m) => chua(fb, m, 1));
@@ -76,7 +77,7 @@ export function qrPhanTich(cap, tenFile = "") {
       if (G.area(ring) < 20) continue;
       mir.push({ kieu: "khung", b, g: ring, rgb: s.rgb, loai: loaiGuong(s.rgb), qr: m });
     }
-    for (const { s, b } of vienGuong) mir.push({ kieu: "vien", b, g: G.inter(geomOf(s), g), rgb: s.rgb, loai: loaiGuong(s.rgb) });
+    for (const { s } of vienGuong) mir.push({ kieu: "vien", b: fb, g: G.diff(g, G.offset(g, -s.width, "round")), rgb: s.rgb, loai: loaiGuong(s.rgb), rong: s.width }); // khung cùng cỡ mặt, rộng = nét viền
     mir.sort((p, q) => (p.kieu === "vien") - (q.kieu === "vien") || p.b[1] - q.b[1] || p.b[0] - q.b[0]);
     mir.forEach((x, i) => { x.id = `${k}-${i}`; x.ten = x.kieu === "vien" ? "Viền bao mặt" : `Khung QR ${mir.filter((y, j) => j <= i && y.kieu === "khung").length}`; });
     // ô QR: ảnh trong khung gương, hoặc ảnh vuông 25–90mm

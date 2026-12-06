@@ -374,6 +374,10 @@ async function openFile(f) {
   fileName = f.name; $("#err1").style.display = "none"; progTarget = 1;
   if (!/\.(ai|pdf)$/i.test(f.name)) { $("#err1").style.display = "block"; $("#err1").textContent = "Cần file .ai hoặc .pdf (file .rar/.zip anh giải nén trước)."; return; }
   const ma = $("#ma"); if (ma.value === "DON-01") ma.value = f.name.replace(/\.(ai|pdf)$/i, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24).toUpperCase();
+  // tên file nói rõ loại sản phẩm thì tự chuyển (QR để bàn / biển vẫy)
+  const tenN = f.name.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+  const tuLoai = /(^|[^A-Z])QR([^A-Z]|$)/.test(tenN) ? "qr" : /BIEN VAY|CAM TAY/.test(tenN) ? "vay" : "";
+  if (tuLoai && tuLoai !== loai) { loai = tuLoai; store.set("bt_loai", loai); for (const b of document.querySelectorAll(".ty")) b.classList.toggle("on", b.dataset.k === loai); }
   lastBytes = await f.arrayBuffer();
   openBytes();
 }

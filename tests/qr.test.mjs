@@ -21,6 +21,10 @@ test("QR mica trắng sữa: viền + khung QR gương vàng, đế có lớp g�
   const f = an.faces[0];
   assert.deepEqual(f.mir.map((m) => [m.kieu, m.loai]), [["khung", "vang"], ["vien", "vang"]]);
   assert.equal(o.guongDe, "vang"); // mặt trắng sữa → đế thêm lớp gương cùng màu
+  // viền gương cùng cỡ mặt 200×200, đặt đè lên mặt (không làm mặt to ra)
+  assert.ok(near(f.b[2] - f.b[0], 200, 0.1) && near(f.b[3] - f.b[1], 200, 0.1), `mặt ${f.b[2] - f.b[0]}×${f.b[3] - f.b[1]}`);
+  const vb = G.bounds(f.mir[1].g); assert.ok(vb.every((v, i) => near(v, f.b[i], 0.05)), "viền gương trùng mép mặt");
+  assert.ok(near(G.area(f.mir[1].g), G.area(f.g) - G.area(G.offset(f.g, -3.53, "round")), 2));
   const h = Q.qrHinh(f, o), b = G.bounds(h.mat);
   assert.deepEqual(h.luoi, [90, 7]);
   assert.ok(near(b[3] - b[1] - (f.b[3] - f.b[1]), 7, 0.1), "lưỡi thò xuống 7mm");
