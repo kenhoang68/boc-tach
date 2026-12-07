@@ -843,16 +843,7 @@ $("#dlist").onclick = async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; e.preventDefault();
   const k = b.closest(".dc").dataset.k, r = TD.dsDon(donOrders, donTd).find((x) => x.k === k); if (!r) return;
   const a = b.dataset.act;
-  if (a === "boc") {
-    curDon = { k, ma: r.ma }; $("#ma").value = r.ma; $("#kh").value = r.o.customer || "";
-    const lo = TD.doanLoai(r.o); if (lo) setLoai(lo);
-    if (r.b < 2) await markDon(k, 2, { ma: r.ma });
-    go(1);
-    if (!r.t.file) { tell(`Đang bóc tách đơn #${r.ma} – ${r.o.customer || ""}. Thả file thiết kế vào.`); return; }
-    tell(`Đang lấy file thiết kế của đơn #${r.ma}…`); const p = progEl(1); p.box.classList.add("on"); p.msg.textContent = "Đang lấy file thiết kế sale đã gán…";
-    try { await openFile(await tkFile(r.t.file)); } catch (er) { p.box.classList.remove("on"); tell(er.message + " – kéo thả file tay."); }
-    return;
-  }
+  if (a === "boc") return bocDon(r);
   if (a === "lui") {
     if (!confirm(`Lùi đơn #${r.ma} về bước “${TD.BUOC[r.b - 2]}”?`)) return;
     try { await TD.lui(AU, k, r.b); delete donTd[k]["s" + r.b]; } catch (er) { tell(er.message); }
@@ -861,6 +852,27 @@ $("#dlist").onclick = async (e) => {
   if (a === "gan") { ganK = k; ganInp.click(); return; }
   if (a === "s5" || a === "s6") { b.disabled = true; await markDon(k, +a[1], { ma: r.ma }); renderDon(); }
 };
+// bắt đầu bóc tách 1 đơn: điền mã/khách, đoán loại, lấy file thiết kế sale đã gán (nếu có)
+async function bocDon(r) {
+  const k = r.k;
+  {
+    curDon = { k, ma: r.ma }; $("#ma").value = r.ma; $("#kh").value = r.o.customer || "";
+    const lo = TD.doanLoai(r.o); if (lo) setLoai(lo);
+    if (r.b < 2) await markDon(k, 2, { ma: r.ma });
+    go(1);
+    if (!r.t.file) { tell(`Đang bóc tách đơn #${r.ma} – ${r.o.customer || ""}. Thả file thiết kế vào.`); return; }
+    tell(`Đang lấy file thiết kế của đơn #${r.ma}…`); const p = progEl(1); p.box.classList.add("on"); p.msg.textContent = "Đang lấy file thiết kế sale đã gán…";
+    try { await openFile(await tkFile(r.t.file)); } catch (er) { p.box.classList.remove("on"); tell(er.message + " – kéo thả file tay."); }
+  }
+}
+// mở từ app Quản lý: ?don=<khoá đơn> → bóc tách luôn đơn đó
+async function moDonTuLink() {
+  const k = new URLSearchParams(location.search).get("don"); if (!k) return;
+  history.replaceState(null, "", location.pathname);
+  const r = TD.dsDon(donOrders, donTd).find((x) => x.k === k);
+  if (!r) { go(5); renderDon(); tell(`Không thấy đơn ${k} trong danh sách chờ bóc tách (đơn chưa xác nhận trên POS hoặc đã giao xong).`); return; }
+  await bocDon(r);
+}
 // ---------- file thiết kế sale gán vào đơn: kho Firebase (nén gzip) + phân tích trước + tự xoá ----------
 // tiendo/{k}.file = {path,name,size,nen,gz,at,by} · tiendo/{k}.pre = {thumb,kho,n,at} hoặc {err}
 const tkKey = (path) => "tk:" + path;
@@ -943,7 +955,7 @@ setInterval(async () => { if (AU.connected() && (await loadDon()) && $("#v5").cl
 // ---------- đăng nhập thợ (dùng chung với app cầu xe) ----------
 AU.initGate({ title: "Bóc Tách Lớp Biển", onState: ({ connected, who }) => {
   $("#whoPill").hidden = !who; $("#whoPill").textContent = who ? "Thợ: " + who.name : ""; $("#whoOut").hidden = !connected;
-  if (connected) { pullCloud(); loadDon(); }
+  if (connected) { pullCloud(); loadDon().then((ok) => ok && moDonTuLink()); }
 } });
 $("#whoOut").onclick = () => AU.logoutWorker();
 
