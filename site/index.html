@@ -900,7 +900,7 @@ async function ganFile(k, f) {
     upMsg[k] = `Đang tải lên ${(body.size / 1048576).toFixed(1)} MB…`; renderDon();
     const path = `boctach/thietke/${k}/${Date.now()}_${f.name.replace(/[^\w.-]+/g, "_")}`;
     await AU.stPut(path, body, gz ? "application/gzip" : "application/octet-stream");
-    const fi = { path, name: f.name, size: f.size, nen: body.size, gz, at: new Date().toISOString(), by: wk ? wk.name : "" };
+    const fi = { bucket: AU.FB_BUCKET, path, name: f.name, size: f.size, nen: body.size, gz, at: new Date().toISOString(), by: wk ? wk.name : "" };
     await AU.fbPatch("antam/boctach/tiendo/" + k, { file: fi, pre: null, preClaim: null, fileXoa: null, ...(r ? { ma: r.ma } : {}) });
     const t = (donTd[k] = { ...(donTd[k] || {}), file: fi, ...(r ? { ma: r.ma } : {}) }); delete t.pre; delete t.preClaim; delete t.fileXoa;
     await kv.set(tkKey(path), f); // máy gán file khỏi phải tải lại

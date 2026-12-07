@@ -41,13 +41,29 @@ export async function fbPatch(path, data) { const t = await token(); if (!t) thr
 export async function fbDel(path) { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); const r = await fetch(`${FB_DB}/${path}.json?auth=${t}`, { method: "DELETE" }); if (!r.ok) throw new Error("Firebase từ chối xoá (" + r.status + ")"); }
 
 // ---------- kho file Firebase Storage (file thiết kế sale gán vào đơn) ----------
-// Tách hẳn khỏi Realtime DB: app Quản lý không tải các file này. Đường dẫn tính từ gốc bucket.
-export const FB_BUCKET = "antamdecor-48b58.firebasestorage.app";
+// Project chính (antamdecor-48b58) ở gói Spark, không có Storage → để chung kho ảnh vật tư của app Quản lý
+// (project antam-chatbot, gói Blaze), vào bằng đăng nhập Ẩn danh như app Quản lý. Thư mục boctach/.
+export const FB_BUCKET = "antam-chatbot.firebasestorage.app";
+const ST_KEY = "AIzaSyBFqGDuVxKTvU27oS9dHvcNiWEILRiuIxI"; // khoá web công khai của project antam-chatbot (giống trong app Quản lý)
 const stUrl = (path) => `https://firebasestorage.googleapis.com/v0/b/${FB_BUCKET}/o/${encodeURIComponent(path)}`;
-async function stAuth() { const t = await token(); if (!t) throw new Error("Máy chưa kết nối"); return { Authorization: "Firebase " + t }; }
+let stTok = null;
+async function stToken() {
+  if (stTok && stTok.het > Date.now() + 60000) return stTok.id;
+  let rt = null; try { rt = localStorage.getItem("bt_st_rt"); } catch (e) {}
+  let r, j;
+  if (rt) {
+    r = await fetch("https://securetoken.googleapis.com/v1/token?key=" + ST_KEY, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(rt) });
+    if (r.ok) { j = await r.json(); stTok = { id: j.id_token, het: Date.now() + (+j.expires_in || 3600) * 1000 }; return stTok.id; }
+  }
+  r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + ST_KEY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
+  if (!r.ok) throw new Error("Không vào được kho file (" + r.status + ")");
+  j = await r.json(); try { localStorage.setItem("bt_st_rt", j.refreshToken); } catch (e) {}
+  stTok = { id: j.idToken, het: Date.now() + (+j.expiresIn || 3600) * 1000 }; return stTok.id;
+}
+async function stAuth() { return { Authorization: "Firebase " + (await stToken()) }; }
 export async function stPut(path, blob, type = "application/octet-stream") {
   const r = await fetch(`https://firebasestorage.googleapis.com/v0/b/${FB_BUCKET}/o?uploadType=media&name=${encodeURIComponent(path)}`, { method: "POST", headers: { ...(await stAuth()), "Content-Type": type }, body: blob });
-  if (!r.ok) throw new Error("Kho file từ chối lưu (" + r.status + ")" + (r.status === 403 ? " – kiểm tra Rules của Storage cho thư mục boctach/" : ""));
+  if (!r.ok) throw new Error("Kho file từ chối lưu (" + r.status + ")" + (r.status === 403 ? " – kiểm tra Rules của Storage (antam-chatbot) cho thư mục boctach/" : ""));
   return r.json();
 }
 export async function stGet(path) { const r = await fetch(stUrl(path) + "?alt=media", { headers: await stAuth() }); if (!r.ok) throw new Error("Không tải được file từ kho (" + r.status + ")"); return r.blob(); }
