@@ -5,7 +5,7 @@ import * as R from "./rules.js";
 
 const W = 1654, M = 70, GREEN = "#106030", INK = "#17211b", MUT = "#5b6b61", LINE = "#c9d6cd", SOFT = "#eef5f0";
 const FONT = (w, px) => `${w} ${px}px "Segoe UI", "Be Vietnam Pro", Arial, sans-serif`;
-const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua" };
+const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua", lo: "Lỗ khoan" };
 const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_INOX": "Laser fiber INOX", "04_IN_UV": "In UV", "05_CAT_FOMEX": "Cắt fomex" };
 
 function lopLap(loai, A, S, ranh) { // thứ tự lắp từ dưới lên
@@ -34,8 +34,8 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
   if (tag) steps.push(["File cắt", `Chung cả đơn — cắt 1 lần cho mọi biển, chi tiết biển này đánh dấu ${tag}`]);
   for (const s of [...sheets].sort((a, b) => ORD.indexOf(a.nhom) - ORD.indexOf(b.nhom))) if (!tag || s.gom.some((g) => g.startsWith(tag))) steps.push([MAY[s.nhom] || s.nhom, `${s.mat} — ${tag ? `cả tấm ${s.n} phôi (có chi tiết biển này)` : `${s.n} phôi`}${s.du ? ` (gồm ${s.du} dư x3)` : ""} · khổ ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm · ${s.khe || `cách ${s.gap}mm`}`]);
   for (const p of prints) steps.push(["In UV", `${p.ten}${p.gom ? ` (gộp ${p.gom.length} phôi)` : ""}: ① in viền đen → đặt mica khớp viền → ② in màu (cùng gốc)`]);
-  const coLo = !(loai === "re" && S.khongKhoan);
-  steps.push(["Khoan/đục", coLo ? `4 lỗ vít Ø${loai === "re" ? S.loRe : S.loTrung}, tâm cách 2 mép góc ${S.loCachMep}mm (đã có trong file cắt)` : "Không khoan — dán băng dính"]);
+  const loL = R.loKhoan(A.els, PB, loai, S);
+  steps.push(["Khoan/đục", loL.length ? `${R.moTaLo(loL, S)} (đã có trong file cắt)` : "Không khoan — dán băng dính"]);
   steps.push(["Lắp ráp", "Lắp lớp theo thứ tự bên dưới, dán chi tiết đúng số trên hình"]);
   steps.push(["KCS", "Kiểm tra đủ chi tiết, đúng màu, đúng chân/đệm, không bong keo"]);
   const lop = lopLap(loai, A, S, ranh);
@@ -83,8 +83,8 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
     c.fillStyle = off ? "#9aa" : INK; c.font = FONT(800, fs); c.fillText(String(e.id), cols[1][0] + 8, y);
     c.font = FONT(600, fs); c.fillText(fit(c, e.name, cols[2][1] - 16), cols[2][0] + 8, y);
     c.font = FONT(500, fs); c.fillText(NHOM[e.nhom] || e.nhom, cols[3][0] + 8, y);
-    c.fillText(fit(c, e.nhom === "in" ? "In màu + lót trắng" : e.mat || "—", cols[4][1] - 16), cols[4][0] + 8, y);
-    c.fillText(e.dem ? (loai === "led" ? `Chân ${e.dem}mm` : `Đệm ${e.dem}mm`) : "—", cols[5][0] + 8, y);
+    c.fillText(fit(c, e.nhom === "in" ? "In màu + lót trắng" : e.nhom === "lo" ? `Khoan Ø${+e.loD > 0 ? +e.loD : R.loCo(loai, S)}mm tại tâm` : e.mat || "—", cols[4][1] - 16), cols[4][0] + 8, y);
+    c.fillText(e.dem && e.nhom !== "lo" ? (loai === "led" ? `Chân ${e.dem}mm` : `Đệm ${e.dem}mm`) : "—", cols[5][0] + 8, y);
     y += rowH;
   }
   c.strokeStyle = LINE; c.beginPath(); c.moveTo(M, y - rowH / 2); c.lineTo(W - M, y - rowH / 2); c.stroke();

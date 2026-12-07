@@ -56,7 +56,7 @@ export function tenTam(ten, loai) {
 // khoTam: danh sách tên tấm (mica/alu/inox) lấy từ Kho của app Quản lý — thêm đủ vào danh sách chọn
 export function matList(kho, loai, khoTam = []) {
   const mica = kho.map((k) => `${k.ten} ${loai === "led" || loai === "re" ? "2mm" : "3mm"}`);
-  const ds = ["Mica đen 2mm", "Mica đen 3mm", ...mica, "Mica trắng 2mm + in UV", "Mica trắng 3mm + in UV", "Mica trắng sữa 2mm + in UV", "Mica trắng sữa 3mm + in UV", ...NEN_MAT, ...khoTam.map((t) => tenTam(t, loai)).filter(Boolean)];
+  const ds = ["Mica đen 2mm", "Mica đen 3mm", ...mica, "Mica trắng 2mm + in UV", "Mica trắng 3mm + in UV", "Mica trắng sữa 2mm + in UV", "Mica trắng sữa 3mm + in UV", "Alu trắng sữa 3mm + in UV", ...NEN_MAT, ...khoTam.map((t) => tenTam(t, loai)).filter(Boolean)];
   const da = new Set(); return ds.filter((x) => { const k = x.toLowerCase(); if (da.has(k)) return false; da.add(k); return true; });
 }
 // ---- khảm màu: chi tiết 2 màu (vd lá cờ đỏ + sao vàng) → cắt màu chính thủng chỗ màu phụ, màu phụ cắt riêng ghép vào ----
@@ -373,6 +373,30 @@ function cauNoi(isl, others, w) {
   return null;
 }
 const lo4 = (PB, d) => [[PB[0] + d, PB[1] + d], [PB[2] - d, PB[1] + d], [PB[0] + d, PB[3] - d], [PB[2] - d, PB[3] - d]];
+// Lỗ khoan: chi tiết gán nhóm "lo" → khoan đúng tâm chi tiết đó (Ø theo e.loD, mặc định Ø lỗ vít của loại biển),
+// thay cho 4 lỗ góc tự động. Không đánh dấu thì vẫn 4 lỗ góc (giá rẻ có thể chọn không khoan).
+// tâm từng mảnh rời của chi tiết (vd 4 con ốc ở 4 góc gộp thành 1 chi tiết → 4 tâm). Worker có e.g, trang chính có e.rings.
+function tamManh(e) {
+  let bs;
+  if (e.g) bs = G.polys(e.g).map((p) => G.bounds([p.outer]));
+  else if (e.rings) { const all = e.rings.map((r) => { const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
+    bs = all.filter((b, i) => !all.some((o, j) => j !== i && o[0] <= b[0] && o[1] <= b[1] && o[2] >= b[2] && o[3] >= b[3] && (o[2] - o[0]) * (o[3] - o[1]) > (b[2] - b[0]) * (b[3] - b[1]))); }
+  if (!bs || !bs.length) bs = [e.b];
+  return bs.map((b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
+}
+export const loCo = (loai, S) => (loai === "re" ? S.loRe : S.loTrung);
+export function loKhoan(els, PB, loai, S) {
+  const m = (els || []).filter((e) => e.nhom === "lo");
+  if (m.length) return m.flatMap((e) => tamManh(e).map(([x, y]) => ({ x, y, d: +e.loD > 0 ? +e.loD : loCo(loai, S), id: e.id })));
+  if (loai === "re" && S.khongKhoan) return [];
+  return lo4(PB, S.loCachMep).map(([x, y]) => ({ x, y, d: loCo(loai, S) }));
+}
+export function moTaLo(ls, S) {
+  if (!ls.length) return "Không khoan lỗ (dán băng dính)";
+  if (ls[0].id == null) return `4 lỗ vít Ø${ls[0].d}, tâm cách 2 mép góc ${S.loCachMep}mm`;
+  const dem = {}; for (const l of ls) dem[l.d] = (dem[l.d] || 0) + 1;
+  return `${ls.length} lỗ khoan theo vị trí đánh dấu: ${Object.entries(dem).map(([d, n]) => `${n} × Ø${d}`).join(", ")} (tâm chi tiết #${[...new Set(ls.map((l) => l.id))].join(", #")})`;
+}
 
 export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
   return buildNhieu([{ A, qty: 1 }], loai, kho, S, maDon, onProg);
@@ -385,10 +409,10 @@ export async function buildNhieu(list, loai, kho, S, maDon, onProg = () => {}) {
 }
 function bocBien(A, loai, S, tag) {
   const plate = A.plate, PB = A.PB;
-  const LO = loai === "re" ? S.loRe : S.loTrung;
-  const holes = S.khongKhoan && loai === "re" ? [] : G.union(...lo4(PB, S.loCachMep).map(([x, y]) => G.circle(x, y, LO / 2)));
+  const LO = loCo(loai, S), loL = loKhoan(A.els, PB, loai, S);
+  const holes = loL.length ? G.union(...loL.map((l) => G.circle(l.x, l.y, l.d / 2))) : [];
   const base = G.diff(plate, holes);
-  const used = A.els.filter((e) => e.nhom !== "bo");
+  const used = A.els.filter((e) => e.nhom !== "bo" && e.nhom !== "lo");
   const noi = used.filter((e) => e.nhom === "noi" || e.nhom === "panel");
   const inUV = used.filter((e) => e.nhom === "in");
   for (const e of used) e.gc = gopSat(e.g, S.gopSat);
@@ -464,7 +488,7 @@ function bocBien(A, loai, S, tag) {
     const lines = lineEls.map((e) => ({ g: G.diff(e.gc, G.offset(e.gc, -S.netDinhVi, "miter")) }));
     prints.push({ ten: `${t.ten}_in-len-tam`, mat: t.mat, piece: t.piece, items, opts: { vungIn, vungTrang: ins.length ? G.offset(vungIn, -S.thuTrang) : [], lines } });
   }
-  return { phoi, prints, notes, holes, LO, nen, thung, ranhNote, nenMat };
+  return { phoi, prints, notes, holes, loL, LO, nen, thung, ranhNote, nenMat };
 }
 // Gộp file in UV: các phôi in cùng vật liệu + độ dày (kể cả biển SL ×n) xếp lên 1 khung in theo hàng,
 // cách nhau khe in, khổ ngang ≤ khổ bàn in → 1 file viền đen định vị + 1 file màu cho cả nhóm.
@@ -530,8 +554,8 @@ async function xuatGoi(bs, loai, S, maDon, onProg) {
     p.W = r.W; p.H = r.H; p.prev = O.printPreview(r); done++;
   }
   // ---- phiếu ----
-  const coLo = (b) => b.holes.length ? `4 lỗ vít Ø${b.LO}, tâm cách 2 mép góc ${S.loCachMep}mm` : "Không khoan lỗ (dán băng dính)";
-  const ctList = (b, L) => { for (const e of b.A.els) L.push(`  #${e.id} ${e.name} → ${{ noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua" }[e.nhom]}${e.mat ? " · " + e.mat : ""}${e.dem ? " · đệm/chân " + e.dem + "mm" : ""}`); };
+  const coLo = (b) => moTaLo(b.loL, S);
+  const ctList = (b, L) => { for (const e of b.A.els) L.push(`  #${e.id} ${e.name} → ${e.nhom === "lo" ? `Lỗ khoan Ø${+e.loD > 0 ? +e.loD : loCo(loai, S)}mm (tâm chi tiết)` : `${{ noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua" }[e.nhom]}${e.mat ? " · " + e.mat : ""}${e.dem ? " · đệm/chân " + e.dem + "mm" : ""}`}`); };
   const kh = (b) => `${(b.A.PB[2] - b.A.PB[0]).toFixed(1)} × ${(b.A.PB[3] - b.A.PB[1]).toFixed(1)} mm`;
   let L;
   if (!nhieu) {

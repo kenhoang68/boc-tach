@@ -118,7 +118,7 @@ tr.sel .num{background:var(--o)}
 .nm{font-weight:600;font-size:13px;max-width:170px;overflow-wrap:anywhere}.nm small{display:block;font-weight:400;color:var(--mut);font-size:11px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--line);margin-right:4px;vertical-align:-1px}
 td select{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 6px;background:var(--card);font-size:12px}
-select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color:#8f6ad0;background:var(--pl)}select.g-panel{border-color:var(--g);background:var(--gl)}
+select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color:#8f6ad0;background:var(--pl)}select.g-panel{border-color:var(--g);background:var(--gl)}select.g-lo{border-color:#d33;background:rgba(221,51,51,.14)}
 .ok{color:var(--g);font-size:11px;font-weight:600}
 :root[data-theme=dark] .ok{color:#7fd19c}
 .canhvl{color:#d97706;font-size:11px;font-weight:600;line-height:1.35;margin-top:2px}
@@ -382,7 +382,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? 
 const DEF_SET = { gapLaser: 1, xepKieu: "cach", khoIn: 600, kheIn: 10, gapCNC: 2, daoCNC: 2, sheetW: 600, loCachMep: 10, loRe: 3, loTrung: 10, khongKhoan: false, loiTo: 1000, nhoCanh: 15, nhoDT: 150, dau: 1, vienLED: 20, saiSoMau: 60, gopSat: 0.5, thuMau: 0.2, thuTrang: 0.4, netDinhVi: 0.5, vienDen: 0.5 };
 const DEF_KHO = [{ ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" }, { ten: "Mica xanh lá", hex: "#4caf3c" }, { ten: "Mica trắng sữa", hex: "#ffffff" }];
 const LOAI = [["re", "Giá rẻ", "Nền alu in UV · số nổi mica"], ["trung_alu", "Trung ALU", "Đế · lót · nền alu · nổi"], ["trung_inox", "Trung INOX", "Nền INOX thủng · giữ lõi"], ["led", "Đèn LED", "Viền rỗng · dẫn đèn · chân sáng"], ["vay", "Biển vẫy cầm tay", "Fomex in UV · cắt bế theo viền"], ["qr", "QR code để bàn", "Mặt mica in UV · gương · đế"]];
-const NHOM = [["noi", "Nổi"], ["panel", "Tấm nền phụ"], ["in", "In UV lên nền"], ["bo", "Bỏ qua"]];
+const NHOM = [["noi", "Nổi"], ["panel", "Tấm nền phụ"], ["in", "In UV lên nền"], ["lo", "Lỗ khoan"], ["bo", "Bỏ qua"]];
 const S = Object.assign({}, DEF_SET, store.get("bt_set", {}));
 // 07/12/2026: dao CNC to nhất của xưởng 2mm → khe CNC alu mặc định 2mm (máy cũ lưu 4mm thì chuyển 1 lần)
 if (!store.get("bt_setV2", false)) { if (S.gapCNC === 4) S.gapCNC = 2; store.set("bt_setV2", true); store.set("bt_set", S); }
@@ -549,18 +549,23 @@ function fillMatOptions() {
   $("#bNhom").innerHTML = `<option value="">Nhóm…</option>` + NHOM.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
   $("#bMat").innerHTML = `<option value="">Vật liệu…</option>` + matOpts().map((x) => `<option>${esc(x)}</option>`).join("");
   $("#bDem").innerHTML = `<option value="">Đệm…</option>` + demOpts().map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
-  const LO = loai === "re" ? S.loRe : S.loTrung;
-  $("#khoanBox").innerHTML = loai === "re" ? `Lỗ vít<label style="margin:4px 0 0;color:var(--ink);font-size:13px"><input type="checkbox" id="kk"${S.khongKhoan ? " checked" : ""}> Dán băng dính, không khoan</label>` : `Lỗ vít<b>4 × Ø${LO} · cách 2 mép góc ${S.loCachMep}mm</b>`;
+  khoanLbl();
   $("#ranhBox").hidden = loai !== "led";
   if (ranhChon >= ranhList.length) ranhChon = ranhList.length ? 0 : -1;
   $("#ranhSel").innerHTML = ranhList.map((r, i) => `<option value="${i}"${i === ranhChon ? " selected" : ""}>${esc(r.ten)} · ${r.w}×${r.h}mm</option>`).join("") + `<option value="-1"${ranhChon < 0 ? " selected" : ""}>Không khoét rãnh</option>`;
+}
+// ô "Lỗ vít": có chi tiết gán "Lỗ khoan" thì khoan đúng các vị trí đó, không thì 4 lỗ góc
+function khoanLbl() {
+  const LO = loai === "re" ? S.loRe : S.loTrung, m = R && A && els.some((e) => e.nhom === "lo") ? R.loKhoan(els, A.PB, loai, S) : [];
+  if (m.length) { const dem = {}; for (const l of m) dem[l.d] = (dem[l.d] || 0) + 1; $("#khoanBox").innerHTML = `Lỗ khoan<b>${Object.entries(dem).map(([d, n]) => `${n} × Ø${d}`).join(" · ")} · theo vị trí đánh dấu</b>`; return; }
+  $("#khoanBox").innerHTML = loai === "re" ? `Lỗ vít<label style="margin:4px 0 0;color:var(--ink);font-size:13px"><input type="checkbox" id="kk"${S.khongKhoan ? " checked" : ""}> Dán băng dính, không khoan</label>` : `Lỗ vít<b>4 × Ø${LO} · cách 2 mép góc ${S.loCachMep}mm</b>`;
   const kk = $("#kk"); if (kk) kk.onchange = () => { S.khongKhoan = kk.checked; store.set("bt_set", S); };
 }
 $("#ranhSel").onchange = (e) => { ranhChon = +e.target.value; store.set("bt_ranhChon", ranhChon); };
 $("#nenMat").onchange = (e) => { if (A) A.nenMat = e.target.value; };
 const demOpts = () => [["", "—"], ["3", "3mm"], ["5", "5mm"], ["3+5", "3+5mm"], ["3+3", "3+3mm"]];
 function khoHas(mat) { return kho.some((k) => mat.startsWith(k.ten + " ")); }
-function renderAll() { renderTable(); draw(); }
+function renderAll() { renderTable(); draw(); khoanLbl(); }
 // ô vật liệu 1 chi tiết; chi tiết có màu phụ bên trong (vd lá cờ đỏ + sao vàng) có thêm lựa chọn khảm
 const tenMat = (x) => { const k = R && R.tachKham(x); return k ? `Khảm: ${k[0]} thủng + ${k[1]} ghép vào` : x; };
 function matCell(e, mo) {
@@ -569,6 +574,11 @@ function matCell(e, mo) {
   const km = R && R.tachKham(e.mat), mat1 = km ? km[0] : e.mat;
   const canh = phu && !km && !/in UV/.test(e.mat) ? `<div class="canhvl">⚠ Có màu <span class="sw" style="background:${phu.hex}"></span> bên trong sẽ mất nếu cắt 1 màu – chọn Khảm hoặc Mica trắng sữa + in UV</div>` : "";
   return `<select data-f="mat">${ds.map((x) => `<option value="${esc(x)}"${x === e.mat ? " selected" : ""}>${esc(tenMat(x))}</option>`).join("")}</select>${khoHas(mat1) && (!km || khoHas(km[1])) ? '<div class="ok">✓ có trong kho</div>' : ""}${canh}`;
+}
+// ô chọn đường kính lỗ khoan: 3 / 5 / 10mm hoặc tự nhập
+function loCell(e) {
+  const LO = loai === "re" ? S.loRe : S.loTrung, d = +e.loD > 0 ? +e.loD : LO, ds = [...new Set([3, 5, 10, d])].sort((a, b) => a - b);
+  return `<select data-f="loD" aria-label="Đường kính lỗ khoan">${ds.map((x) => `<option value="${x}"${x === d ? " selected" : ""}>Ø${x}mm</option>`).join("")}<option value="tuy">Tùy chỉnh…</option></select>`;
 }
 function renderTable() {
   const mo = matOpts();
@@ -579,8 +589,8 @@ function renderTable() {
       <td><span class="num">${e.id}</span></td>
       <td class="nm">${renaming === e.id ? `<input data-rn="${e.id}" value="${esc(e.name)}" aria-label="Tên chi tiết">` : `${esc(e.name)}<button class="rn" data-rn-btn="${e.id}" title="Đổi tên" aria-label="Đổi tên">✎</button>`}<small><span class="sw" style="background:${e.rgb}"></span>${kname} · ${Math.round(e.a)} mm²</small></td>
       <td><select data-f="nhom" class="g-${e.nhom}">${NHOM.map(([k, t]) => `<option value="${k}"${k === e.nhom ? " selected" : ""}>${t}</option>`).join("")}</select></td>
-      <td>${isOn ? matCell(e, mo) : e.nhom === "in" ? '<span class="mut" style="font-size:12px">Màu + lót trắng</span>' : '<span class="mut">—</span>'}</td>
-      <td>${isOn && loai !== "re" ? `<select data-f="dem">${demOpts().map(([k, t]) => `<option value="${k}"${k === e.dem ? " selected" : ""}>${t}</option>`).join("")}</select>` : '<span class="mut">—</span>'}</td></tr>`;
+      <td>${isOn ? matCell(e, mo) : e.nhom === "lo" ? '<span class="mut" style="font-size:12px">Khoan tại tâm chi tiết</span>' : e.nhom === "in" ? '<span class="mut" style="font-size:12px">Màu + lót trắng</span>' : '<span class="mut">—</span>'}</td>
+      <td>${e.nhom === "lo" ? loCell(e) : isOn && loai !== "re" ? `<select data-f="dem">${demOpts().map(([k, t]) => `<option value="${k}"${k === e.dem ? " selected" : ""}>${t}</option>`).join("")}</select>` : '<span class="mut">—</span>'}</td></tr>`;
   }).join("");
   $("#nSel").textContent = sel.size;
 }
@@ -589,6 +599,7 @@ $("#tb").addEventListener("keydown", (ev) => { const t = ev.target; if (!t.datas
 $("#tb").addEventListener("focusout", (ev) => { const t = ev.target; if (t.dataset && t.dataset.rn && renaming === +t.dataset.rn) endRename(t, true); });
 $("#tb").onchange = (ev) => {
   const t = ev.target; if (t.dataset.rn) return; const id = +t.closest("tr").dataset.id, e = els.find((x) => x.id === id), f = t.dataset.f;
+  if (f === "loD" && t.value === "tuy") { const v = parseFloat(String(prompt("Đường kính lỗ khoan (mm):", e.loD || "") || "").replace(",", ".")); if (v > 0 && v <= 100) e.loD = String(v); renderAll(); return; }
   e[f] = t.value;
   if (f === "nhom" && (t.value === "noi" || t.value === "panel") && !e.mat) e.mat = matOpts()[0];
   renderAll();
@@ -598,7 +609,7 @@ $("#tb").onclick = (ev) => {
   if (ev.target.closest("select,input")) return; const tr = ev.target.closest("tr"); if (!tr) return; toggle(+tr.dataset.id, ev.shiftKey || ev.ctrlKey || ev.metaKey); };
 function toggle(id, multi) { if (!multi) { const had = sel.has(id) && sel.size === 1; sel.clear(); if (!had) sel.add(id); } else sel.has(id) ? sel.delete(id) : sel.add(id); renderAll(); const tr = document.querySelector(`tr[data-id="${id}"]`); tr && tr.scrollIntoView({ block: "nearest" }); }
 $("#bApply").onclick = () => { const n = $("#bNhom").value, m = $("#bMat").value, d = $("#bDem").value; for (const e of els) if (sel.has(e.id)) { if (n) e.nhom = n; if (m) e.mat = m; if ($("#bDem").selectedIndex > 0) e.dem = d; if ((e.nhom === "noi" || e.nhom === "panel") && !e.mat) e.mat = matOpts()[0]; } renderAll(); };
-const assignAll = () => els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, name: e.name }));
+const assignAll = () => els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, name: e.name }));
 const note2 = (t) => { $("#note2").textContent = t || ""; };
 $("#bMerge").onclick = () => { if (sel.size < 2) return note2("Chọn từ 2 chi tiết trở lên để gộp (giữ Shift khi bấm)."); note2(); progTarget = 1; worker.postMessage({ type: "merge", ids: [...sel], assign: assignAll() }); };
 $("#bSplit").onclick = () => { if (!sel.size) return note2("Chọn chi tiết cần tách trước."); note2(); progTarget = 1; worker.postMessage({ type: "split", ids: [...sel], assign: assignAll() }); };
@@ -621,6 +632,11 @@ function draw() {
     cx.beginPath(); for (const r of e.rings) r.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? cx.lineTo(a, b) : cx.moveTo(a, b); });
     cx.closePath(); cx.lineWidth = on ? 2.5 : 1.2; cx.strokeStyle = e.nhom === "bo" ? "rgba(120,120,120,.6)" : on ? "#e8741c" : "#106030"; cx.stroke();
     if (on) { cx.fillStyle = "rgba(232,116,28,.18)"; cx.fill("evenodd"); }
+  }
+  if (R && els.some((e) => e.nhom === "lo")) for (const l of R.loKhoan(els, A.PB, loai, S)) { // vị trí khoan: vòng đỏ đúng Ø + dấu chữ thập ở tâm
+    const r = (l.d / 2) * s, [a, b] = P(l.x, l.y);
+    cx.beginPath(); cx.arc(a, b, Math.max(r, 2), 0, 7); cx.fillStyle = "rgba(221,51,51,.25)"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "#d33"; cx.stroke();
+    cx.beginPath(); cx.moveTo(a - r - 5, b); cx.lineTo(a + r + 5, b); cx.moveTo(a, b - r - 5); cx.lineTo(a, b + r + 5); cx.lineWidth = 1; cx.stroke();
   }
   for (const e of els) { const [a, b] = P(e.b[0], e.b[1]); const on = sel.has(e.id);
     cx.beginPath(); cx.arc(a, b, 10, 0, 7); cx.fillStyle = on ? "#e8741c" : e.nhom === "bo" ? "#8a8a8a" : "#106030"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "#fff"; cx.stroke();

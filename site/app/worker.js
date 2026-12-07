@@ -28,7 +28,7 @@ function simplify(g, tol = 0.15) {
 }
 function elView(e) {
   return { id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber,
-    parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
+    parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
 }
 async function renderPreview() { // ảnh biển (mọi chi tiết đúng màu) để hiển thị
   const s = 3, PB = A.VB, W = Math.ceil((PB[2] - PB[0] + 8) * s), H = Math.ceil((PB[3] - PB[1] + 8) * s);
@@ -49,7 +49,7 @@ async function veAnhLen(c, a, ox, oy, s, pad, khung) {
 // gán nhóm / vật liệu / đệm / tên người dùng đã chỉnh trên giao diện
 function applyAssign(assign) {
   if (!assign) return;
-  for (const a of assign) { const e = A.els.find((x) => x.id === a.id); if (e) Object.assign(e, { nhom: a.nhom, mat: a.mat, dem: a.dem, name: a.name || e.name }); }
+  for (const a of assign) { const e = A.els.find((x) => x.id === a.id); if (e) Object.assign(e, { nhom: a.nhom, mat: a.mat, dem: a.dem, loD: a.loD, name: a.name || e.name }); }
 }
 function newId() { A.idSeq = Math.max(A.idSeq || 0, ...A.els.map((x) => x.id)) + 1; return A.idSeq; }
 // Tách: chi tiết đã gộp thì trả lại các chi tiết gốc; còn lại tách theo từng mảng liền
@@ -152,7 +152,7 @@ self.onmessage = async (ev) => {
       await sendAnalysis();
     } else if (m.type === "defaults") {
       for (const b of bien.length ? bien : [{ A }]) { b.A.nenMat = null; R.defaults(b.A, m.loai, m.kho, m.S); }
-      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem })), nenMat: A.nenMat });
+      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD })), nenMat: A.nenMat });
     } else if (m.type === "plateEl") { // "Đặt làm viền biển": lấy viền ngoài của chi tiết đang chọn
       applyAssign(m.assign);
       const el = A.els.find((e) => e.id === m.id); if (!el) return;
@@ -280,8 +280,7 @@ async function renderThanhPham(loai, S, A) {
   for (const a of anhs.splice(0)) await veAnhLen(c, a, PB[0], PB[1], s, pad, path(A.plate));
   for (const e of used.filter((e) => e.nhom === "panel")) drawEl(e);
   for (const e of used.filter((e) => e.nhom === "noi")) drawEl(e);
-  const LO = loai === "re" ? S.loRe : S.loTrung, d = S.loCachMep;
-  if (!(loai === "re" && S.khongKhoan)) for (const [x, y] of [[PB[0] + d, PB[1] + d], [PB[2] - d, PB[1] + d], [PB[0] + d, PB[3] - d], [PB[2] - d, PB[3] - d]]) {
+  for (const { x, y, d: LO } of R.loKhoan(A.els, PB, loai, S)) {
     c.beginPath(); c.arc((x - PB[0]) * s + pad, (y - PB[1]) * s + pad, (LO / 2) * s, 0, 7); c.fillStyle = "#9aa0a6"; c.fill(); c.strokeStyle = "#555"; c.lineWidth = 1; c.stroke();
   }
   return await cv.convertToBlob({ type: "image/png" });
