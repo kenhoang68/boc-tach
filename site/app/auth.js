@@ -76,27 +76,32 @@ const CSS = `.gate{position:fixed;inset:0;background:var(--bg);display:flex;alig
 .gate select,.gate input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--soft);font-size:15px;min-height:44px}
 .gate input.pin{font-size:22px;letter-spacing:.4em;text-align:center}
 .gate .mgr{border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}.gate .mgr a{color:var(--mut);font-size:12.5px}
+.gate .cach{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.gate .cach button{flex:1;border:0;background:var(--card);padding:9px;font-weight:600;font-size:13.5px;color:var(--ink);cursor:pointer}.gate .cach button.on{background:var(--g);color:#fff}
 .gate .err{color:var(--o);font-size:13px;min-height:1.2em}.gate [hidden],.gate[hidden]{display:none!important}`;
 const HTML = `<div class="gate" id="gate" hidden><div class="gc">
-  <h1 id="gTitle">An Tâm Decor</h1><p class="sub" id="gSub">Chọn tên và nhập mã PIN để vào.</p>
+  <h1 id="gTitle">An Tâm Decor</h1><div class="cach" role="tablist"><button id="gCEmail" role="tab">Email + mật khẩu</button><button id="gCPin" role="tab">Mã PIN</button></div><p class="sub" id="gSub">Chọn tên và nhập mã PIN để vào.</p>
   <div id="gPin"><select id="gWho" aria-label="Chọn thợ"><option value="">— đang tải danh sách thợ… —</option></select>
     <input type="password" id="gCode" class="pin" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="8" aria-label="Mã PIN" style="margin-top:8px">
     <button class="btn" id="gGo" style="margin-top:8px;width:100%">Vào</button></div>
   <div id="gLogin" hidden><input type="email" id="gEmail" placeholder="email tài khoản Firebase" autocomplete="username" aria-label="Email">
     <input type="password" id="gPass" placeholder="mật khẩu" autocomplete="current-password" aria-label="Mật khẩu" style="margin-top:8px">
-    <button class="btn" id="gConn" style="margin-top:8px;width:100%">Kết nối máy</button></div>
+    <button class="btn" id="gConn" style="margin-top:8px;width:100%">Đăng nhập</button></div>
   <div class="err" id="gErr" role="alert"></div>
-  <div class="mgr"><a href="#" id="gSetup">⚙ Quản lý: kết nối máy bằng tài khoản khác</a><a href="#" id="gBack" hidden>← Quay lại chọn thợ</a></div>
+  <div class="mgr"><small class="sub" id="gNote"></small></div>
 </div></div>`;
 
 let onChange = () => {};
 const $ = (id) => document.getElementById(id);
 const err = (m) => { $("gErr").textContent = m || ""; };
+let cach = lsGet("bt_cach") || "";   // cách đăng nhập đang chọn: "email" | "pin" (giống app Quản lý: có người dùng email, có người dùng PIN)
+export const baoLoi = (m) => err(m);
 function ui() {
-  const on = !!auth, manual = !$("gBack").hidden, showLogin = !on || manual;
+  const on = !!auth, c = cach || (on ? "pin" : "email"), pin = c === "pin";
   $("gate").hidden = !!who && on;
-  $("gPin").hidden = showLogin; $("gLogin").hidden = !showLogin; $("gSetup").hidden = showLogin; $("gBack").hidden = !(showLogin && on);
-  $("gSub").textContent = showLogin ? (on ? "Kết nối máy bằng tài khoản khác." : "Đăng nhập bằng email + mật khẩu của app Quản lý (hoặc quản lý kết nối máy 1 lần để thợ vào bằng PIN).") : (employees.length ? "Chọn tên và nhập mã PIN để vào." : "Đang tải danh sách thợ…");
+  $("gCEmail").classList.toggle("on", !pin); $("gCPin").classList.toggle("on", pin);
+  $("gPin").hidden = !pin || !on; $("gLogin").hidden = pin;
+  $("gSub").textContent = !pin ? "Đăng nhập bằng email + mật khẩu của app Quản lý." : !on ? "Máy này chưa kết nối. Người có tài khoản email (quản lý) đăng nhập 1 lần ở tab Email, sau đó thợ vào bằng mã PIN." : employees.length ? "Chọn tên và nhập mã PIN (mã PIN trong hồ sơ nhân viên app Quản lý)." : "Đang tải danh sách thợ…";
+  $("gNote").textContent = "Tài khoản, mật khẩu, mã PIN dùng chung với app Quản lý.";
   onChange({ connected: on, who });
 }
 async function loadEmployees() {
@@ -114,23 +119,23 @@ export async function initGate({ title, onState }) {
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   document.body.insertAdjacentHTML("beforeend", HTML);
   $("gTitle").textContent = title; onChange = onState || onChange;
-  $("gSetup").onclick = (e) => { e.preventDefault(); $("gBack").hidden = false; ui(); $("gEmail").focus(); };
-  $("gBack").onclick = (e) => { e.preventDefault(); $("gBack").hidden = true; ui(); };
+  const chonCach = (c) => { cach = c; lsSet("bt_cach", c); err(""); ui(); (c === "pin" ? $("gWho") : $("gEmail")).focus(); };
+  $("gCEmail").onclick = () => chonCach("email"); $("gCPin").onclick = () => chonCach("pin");
   $("gGo").onclick = () => {
     const e = employees.find((x) => x.id === $("gWho").value), pin = $("gCode").value.trim();
     if (!e) return err("Chưa chọn thợ."); if (pin !== e.pin) { $("gCode").value = ""; return err("Sai PIN."); }
-    who = { id: e.id, name: e.name }; lsSet("cauxe_who", who); $("gCode").value = ""; err(""); ui();
+    who = { id: e.id, name: e.name }; lsSet("cauxe_who", who); cach = "pin"; lsSet("bt_cach", "pin"); $("gCode").value = ""; err(""); ui();
   };
   $("gCode").addEventListener("keydown", (e) => { if (e.key === "Enter") $("gGo").click(); });
   $("gWho").addEventListener("change", () => $("gCode").focus());
   $("gConn").onclick = async () => {
     $("gConn").disabled = true; err("");
     try {
-      const em = $("gEmail").value.trim(); await login(em, $("gPass").value); $("gPass").value = ""; $("gBack").hidden = true;
+      const em = $("gEmail").value.trim(); await login(em, $("gPass").value); $("gPass").value = "";
       // đăng nhập bằng tài khoản email của app Quản lý → vào luôn với tên trong app Quản lý (không cần chọn thợ/PIN)
       let ten = em.split("@")[0];
       try { const v = await fbGet("antam/db/accounts"); const ac = (Array.isArray(v) ? v : Object.values(v || {})).find((a) => a && String(a.email || "").trim().toLowerCase() === em.toLowerCase()); if (ac && ac.name) ten = ac.name; } catch (e) {}
-      who = { id: "tk:" + em.toLowerCase(), name: ten, email: em }; lsSet("cauxe_who", who);
+      who = { id: "tk:" + em.toLowerCase(), name: ten, email: em }; lsSet("cauxe_who", who); cach = "email"; lsSet("bt_cach", "email");
       await loadEmployees();
     }
     catch (e) { err("Kết nối lỗi: " + e.message); }
