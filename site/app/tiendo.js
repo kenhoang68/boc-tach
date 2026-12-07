@@ -23,11 +23,12 @@ export function dsDon(orders, td, now = Date.now()) {
     const k = keyOf(o); if (!k) continue;
     const t = td[k] || {}, b = buocOf(t);
     if (huy(o)) continue;
-    if (b === 1 && !xacNhan(o)) continue;           // chưa xác nhận / đã qua bước sản xuất mà chưa từng bóc tách
+    const coFile = !!t.file && b <= 2;              // sale đã gán file thiết kế → hiện luôn, không chờ POS xác nhận
+    if (b === 1 && !xacNhan(o) && !coFile) continue; // chưa xác nhận / đã qua bước sản xuất mà chưa từng bóc tách
     const tao = Date.parse(o.createdAt || o.date) || now;
     const moc = b > 1 ? Date.parse(t["s" + b].at) || now : tao;
     if (b === 6 && now - moc > 3 * 864e5) continue;  // xong quá 3 ngày thì thôi hiện
-    if (b < 6 && giaoXong(o)) continue;              // POS đã gửi/giao hàng: coi như xong, không theo dõi nữa
+    if (b < 6 && giaoXong(o) && !coFile) continue;              // POS đã gửi/giao hàng: coi như xong, không theo dõi nữa
     const gioTao = (now - tao) / 36e5, gioDung = (now - moc) / 36e5;
     const tre = b < 3 && gioTao > TRE_BT ? "bt" : b >= 3 && b < 6 && gioDung > TRE_DUNG ? "dung" : "";
     out.push({ o, k, t, b, tao, moc, gioTao, gioDung, tre, ma: t.ma || maOf(o) });

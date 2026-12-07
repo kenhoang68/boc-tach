@@ -60,3 +60,9 @@ test("nén gzip rồi giải nén ra đúng file gốc", async () => {
   assert.ok(z.size < goc.size / 5);
   assert.equal(await (await TD.giaiNen(z)).text(), await goc.text());
 });
+
+test("đơn sale đã gán file thiết kế: hiện ngay dù POS chưa xác nhận / đang giao", () => {
+  const fi = { file: { path: "x", name: "a.ai" } };
+  const ds = TD.dsDon([don("o1", { statusName: "Mới" }), don("o2", { statusName: "Đã gửi hàng", status: "dang" }), don("o3", { statusName: "Mới" })], { o1: fi, o2: fi }, Date.now());
+  assert.deepEqual(ds.map((r) => r.k).sort(), ["o1", "o2"]);
+});
