@@ -255,8 +255,7 @@ self.onmessage = async (ev) => {
   }
 };
 
-const COL = (m) => m.includes("trắng sữa 2") ? "#f6f6f0" : m.includes("trong 3") ? "#cdeaf3" : m.includes("trong 5") ? "#a8d8ea" : m.includes("cháo 3") ? "#faeec8" : m.includes("cháo 5") ? "#f0dda6" :
-  /gương vàng|vàng gương|vàng xước|xước vàng/.test(m) ? "#dcbd66" : /bạc/.test(m) ? "#c4c5cb" : /đen/.test(m) ? "#262626" : /đỏ/.test(m) ? "#e2252b" : /vàng/.test(m) ? "#ffe100" : /xanh/.test(m) ? "#4caf3c" : "#ffffff";
+const COL = R.mauVL;
 // Ảnh ghép thành phẩm: nền theo vật liệu nền, chi tiết nổi tô màu vật liệu (in UV thì giữ màu thiết kế),
 // chi tiết in UV lên nền giữ màu thiết kế, có bóng đổ nhẹ cho chi tiết nổi.
 async function renderThanhPham(loai, S, A) {

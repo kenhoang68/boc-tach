@@ -639,7 +639,7 @@ function renderFiles(m) {
   for (const f of groups["_"] || []) h += `<div class="fg"><div class="fr"><span>Phiếu bóc tách<small>${esc(f.path)}</small></span><button class="dl1" data-path="${esc(f.path)}">Tải</button></div></div>`;
   $("#files").innerHTML = h;
 }
-const matCol = (m) => m.includes("trắng sữa") ? "#f6f6f0" : m.includes("trong") ? "#cdeaf3" : m.includes("cháo") ? "#faeec8" : /vàng/.test(m) && /gương|xước/.test(m) ? "#dcbd66" : /bạc/.test(m) ? "#c4c5cb" : /đen/.test(m) ? "#262626" : /đỏ/.test(m) ? "#e2252b" : /vàng/.test(m) ? "#ffe100" : /xanh/.test(m) ? "#4caf3c" : "#ffffff";
+const matCol = (m) => R ? R.mauVL(m) : m.includes("trắng sữa") ? "#f6f6f0" : m.includes("trong") ? "#cdeaf3" : m.includes("cháo") ? "#faeec8" : /vàng/.test(m) && /gương|xước/.test(m) ? "#dcbd66" : /bạc/.test(m) ? "#c4c5cb" : /đen/.test(m) ? "#262626" : /đỏ/.test(m) ? "#e2252b" : /vàng/.test(m) ? "#ffe100" : /xanh/.test(m) ? "#4caf3c" : "#ffffff";
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest(".dl1"); if (!b || !built) return;
   $("#dlMsg").textContent = "Đang chuẩn bị file…";

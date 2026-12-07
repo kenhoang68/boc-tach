@@ -18,6 +18,16 @@ export const DEFAULT_RANH = [{ ten: "Rãnh chuẩn", w: 72, h: 138, rings: [
   [[31, 69], [31, -64], [-31, -64], [-31, 69], [-36, 69], [-36, -69], [36, -69], [36, 69]],
 ] }];
 export const LOAI = { re: "Giá rẻ", trung_alu: "Trung ALU", trung_inox: "Trung INOX", led: "Đèn LED", vay: "Biển vẫy cầm tay" };
+// màu hiển thị của tấm vật liệu (ảnh thành phẩm, ảnh phôi) — chỉ để nhìn, file DXF vẫn là đường cắt
+const MAU_VL = [
+  [/trắng sữa 2/, "#f6f6f0"], [/trắng sữa/, "#efefe8"], [/trong 5/, "#a8d8ea"], [/trong/, "#cdeaf3"], [/cháo 5/, "#f0dda6"], [/cháo/, "#faeec8"],
+  [/gương vàng|vàng gương|vàng xước|xước vàng/, "#dcbd66"], [/đồng/, "#b9814f"], [/hồng tím|tím/, "#a8679f"], [/hồng/, "#e889b0"],
+  [/xanh dương|xanh biển|xanh ngọc/, "#2f6fc4"], [/xanh/, "#4caf3c"], [/vân gỗ|gỗ/, "#a0703f"], [/nâu/, "#5b3d2b"],
+  [/đỏ mận|mận|đỏ đô/, "#7d1f2f"], [/đỏ/, "#e2252b"], [/vàng cam|cam/, "#f28c1e"], [/ghi đậm|ghi sẫm|xám đậm/, "#55595f"],
+  [/ghi|xám/, "#9a9ea4"], [/bạc/, "#c4c5cb"], [/đen/, "#262626"], [/vàng/, "#ffe100"], [/trắng/, "#f4f4f4"],
+];
+export const mauVL = (m) => { const s = String(m || "").toLowerCase(); for (const [re, c] of MAU_VL) if (re.test(s)) return c; return "#ffffff"; };
+
 export const NEN_MAT = ["Alu vàng gương 3mm", "Alu xước bạc 3mm", "Alu vàng xước 3mm", "Alu trắng sữa 3mm", "INOX304 gương vàng 1mm", "INOX304 xước bạc 1mm", "INOX304 xước vàng 1mm", "INOX304 xước đen 1mm", "INOX304 gương đồng 1mm"];
 
 const hex2 = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
