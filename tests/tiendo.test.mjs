@@ -66,3 +66,18 @@ test("đơn sale đã gán file thiết kế: hiện ngay dù POS chưa xác nh�
   const ds = TD.dsDon([don("o1", { statusName: "Mới" }), don("o2", { statusName: "Đã gửi hàng", status: "dang" }), don("o3", { statusName: "Mới" })], { o1: fi, o2: fi }, Date.now());
   assert.deepEqual(ds.map((r) => r.k).sort(), ["o1", "o2"]);
 });
+
+test("đoán loại: ưu tiên loại gán ở app Quản lý → tên file → tên sản phẩm POS", () => {
+  const cay = { parents: { "Trung ALU": {}, "Biển giá rẻ": {}, "Biển LED": {} }, children: { "Biển số nhà ALU": { parent: "Trung ALU" }, "Biển alu in UV": { parent: "Biển giá rẻ" } } };
+  // loại gán thắng tên file và tên POS
+  assert.equal(TD.doanLoai({ product: "Biển LED 50x35", spec: "Biển số nhà ALU" }, { tenFile: "khach - gia re.ai", cay }), "trung_alu");
+  assert.equal(TD.doanLoai({ product: "Biển số nhà", spec: "Biển alu in UV" }, { cay }), "re");
+  assert.equal(TD.doanLoai({ product: "Biển số nhà", spec: "Biển LED" }, { cay }), "led"); // gán thẳng nhóm cha
+  // chưa gán loại → tên file
+  assert.equal(TD.doanLoai({ product: "Biển số nhà" }, { tenFile: "anh Dũng - trung alu.ai", cay }), "trung_alu");
+  assert.equal(TD.doanLoai({ product: "Biển số nhà" }, { tenFile: "Lê Thị Thùy Dương - 2 biển alu in.ai" }), "re");
+  // tên file không nói gì → tên POS
+  assert.equal(TD.doanLoai({ product: "Biển số nhà INOX" }, { tenFile: "anh Dũng.ai", cay }), "trung_inox");
+  // không có cây sản phẩm: vẫn đọc chữ trong tên loại gán
+  assert.equal(TD.doanLoai({ product: "Biển số nhà", spec: "Biển số nhà ALU" }), "trung_alu");
+});

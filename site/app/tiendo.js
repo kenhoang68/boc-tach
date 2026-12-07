@@ -52,17 +52,30 @@ export async function danhDau(AU, k, i, extra = {}) {
 }
 export const lui = (AU, k, i) => AU.fbDel(`antam/boctach/tiendo/${k}/s${i}`);
 
-// đoán loại biển từ tên sản phẩm trên POS (người bóc tách vẫn đổi được)
-export function doanLoai(o) {
-  const n = norm([o.product, ...(Array.isArray(o.items) ? o.items.map((x) => x.name || "") : [])].join(" "));
+// đoán loại biển (người bóc tách vẫn đổi được). Ưu tiên:
+// ① loại gán trong app Quản lý (o.spec → nhóm cha trong antam/db/prodTree) ② tên file thiết kế ③ tên sản phẩm trên POS
+export function loaiTuChu(s) {
+  const n = norm(s);
+  if (!n) return "";
   if (/bien vay|vay cam tay|cam tay/.test(n)) return "vay";
   if (/\bqr\b|ma qr|qrcode|de ban/.test(n)) return "qr";
   if (/\bled\b|den led|bien den|hop den/.test(n)) return "led";
   if (/inox/.test(n)) return "trung_inox";
+  if (/trung alu/.test(n)) return "trung_alu";
   if (/gia re|bsn re|alu in|in uv/.test(n)) return "re";
   if (/alu|mica/.test(n)) return "trung_alu";
   return "";
 }
+export function doanLoai(o, { tenFile = "", cay = null } = {}) {
+  if (!o) return loaiTuChu(tenFile);
+  if (o.spec) {
+    const ch = cay && cay.children && cay.children[o.spec], cha = ch ? ch.parent : cay && cay.parents && cay.parents[o.spec] ? o.spec : "";
+    const lo = loaiTuChu(cha) || loaiTuChu(o.spec); if (lo) return lo;
+  }
+  return loaiTuChu(String(tenFile).replace(/\.(ai|pdf)$/i, "")) || loaiTuChu([o.product, ...(Array.isArray(o.items) ? o.items.map((x) => x.name || "") : [])].join(" "));
+}
+// cây sản phẩm của app Quản lý (nhóm cha → loại con) để biết loại gán thuộc nhóm nào
+export const taiCay = async (AU) => { try { return (await AU.fbGet("antam/db/prodTree")) || null; } catch { return null; } };
 // file thiết kế đã xong 30 ngày (hoặc gán quá 90 ngày) thì xoá khỏi kho cho nhẹ
 export function canXoaFile(t, now = Date.now()) {
   if (!t || !t.file || !t.file.path) return false;

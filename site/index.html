@@ -794,12 +794,12 @@ async function onAllFiles(m) {
 
 // ---------- đơn hàng thật từ app Quản lý (POS) + tiến độ 6 bước ----------
 const TD = await import("./app/tiendo.js");
-let donOrders = [], donTd = {}, donF = "all", curDon = null, donLoaded = false, upMsg = {};
+let donOrders = [], donTd = {}, donCay = null, donF = "all", curDon = null, donLoaded = false, upMsg = {};
 const ngan = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + " " + d.getDate() + "/" + (d.getMonth() + 1); };
 const gioTxt = (h) => (h < 1 ? Math.max(1, Math.round(h * 60)) + " phút" : h < 48 ? Math.round(h) + " giờ" : Math.round(h / 24) + " ngày");
 async function loadDon() {
   if (!AU.connected()) return false;
-  try { [donOrders, donTd] = await Promise.all([TD.taiDon(AU), TD.taiTienDo(AU)]); donLoaded = true; $("#dWhere").textContent = `Cập nhật lúc ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.`; }
+  try { [donOrders, donTd, donCay] = await Promise.all([TD.taiDon(AU), TD.taiTienDo(AU), TD.taiCay(AU)]); donLoaded = true; $("#dWhere").textContent = `Cập nhật lúc ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.`; }
   catch (e) { $("#dWhere").textContent = "Không tải được đơn từ app Quản lý: " + e.message + "."; return false; }
   donBadge(); preRun(); donKho(); return true;
 }
@@ -857,7 +857,7 @@ async function bocDon(r) {
   const k = r.k;
   {
     curDon = { k, ma: r.ma }; $("#ma").value = r.ma; $("#kh").value = r.o.customer || "";
-    const lo = TD.doanLoai(r.o); if (lo) setLoai(lo);
+    const lo = TD.doanLoai(r.o, { tenFile: r.t.file && r.t.file.name, cay: donCay }); if (lo) setLoai(lo);
     if (r.b < 2) await markDon(k, 2, { ma: r.ma });
     go(1);
     if (!r.t.file) { tell(`Đang bóc tách đơn #${r.ma} – ${r.o.customer || ""}. Thả file thiết kế vào.`); return; }
@@ -932,7 +932,7 @@ async function preRun() {
   preBusy = true; const k = r.k, path = r.t.file.path; preThu.add(k);
   try {
     await AU.fbPatch("antam/boctach/tiendo/" + k, { preClaim: new Date().toISOString() }); // máy khác thấy thì khỏi làm trùng
-    let pre; try { pre = await preAnalyse(await tkFile(r.t.file), TD.doanLoai(r.o)); } catch (e) { pre = { err: String(e.message || e).slice(0, 160), at: new Date().toISOString() }; }
+    let pre; try { pre = await preAnalyse(await tkFile(r.t.file), TD.doanLoai(r.o, { tenFile: r.t.file.name, cay: donCay })); } catch (e) { pre = { err: String(e.message || e).slice(0, 160), at: new Date().toISOString() }; }
     if (donTd[k] && donTd[k].file && donTd[k].file.path === path) { // sale chưa đổi file trong lúc phân tích
       await AU.fbPatch("antam/boctach/tiendo/" + k, { pre, preClaim: null }); donTd[k].pre = pre;
       if ($("#v5").classList.contains("on")) renderDon();
