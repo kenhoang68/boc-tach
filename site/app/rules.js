@@ -30,10 +30,26 @@ function metalOf(rgb) { // ánh kim gần vàng hay bạc
   if (r > g && g > b && r - b > 60) return "vang";
   return null;
 }
-export function matList(kho, loai) {
-  const mica = kho.map((k) => `${k.ten} ${loai === "led" || loai === "re" ? "2mm" : "3mm"}`);
-  return [...new Set(["Mica đen 2mm", "Mica đen 3mm", ...mica, "Mica trắng 2mm + in UV", "Mica trắng 3mm + in UV", ...NEN_MAT])];
+// tên tấm vật liệu trong Kho (app Quản lý) → tên dùng trong app: bỏ mã hàng (EV2032…), thêm độ dày mặc định nếu thiếu
+export function tenTam(ten, loai) {
+  let t = String(ten || "").replace(/\s+/g, " ").trim();
+  if (!t || t.includes("+")) return ""; // "Mica trong 3mm + 5mm" là bộ đệm ghép, không phải 1 tấm
+  t = t.replace(/\b(?!INOX)[A-Z]{1,4}-?\d{3,6}\b/g, "").replace(/\s+/g, " ").trim();
+  t = t.replace(/(\d)\s*(?:mm|ly|li)\b/gi, "$1mm").replace(/(\d),(\d)mm/, "$1.$2mm");
+  if (/^inox/i.test(t)) t = t.replace(/^inox\s*(304|201|430)?/i, (x, so) => "INOX" + (so || "304"));
+  else if (/^alu/i.test(t)) t = "Alu" + t.slice(3);
+  else if (/^mica/i.test(t)) t = "Mica" + t.slice(4);
+  else return "";
+  if (!/\d(\.\d)?mm/.test(t)) t += t.startsWith("INOX") ? " 1mm" : t.startsWith("Alu") ? " 3mm" : loai === "led" || loai === "re" ? " 2mm" : " 3mm";
+  return t;
 }
+// khoTam: danh sách tên tấm (mica/alu/inox) lấy từ Kho của app Quản lý — thêm đủ vào danh sách chọn
+export function matList(kho, loai, khoTam = []) {
+  const mica = kho.map((k) => `${k.ten} ${loai === "led" || loai === "re" ? "2mm" : "3mm"}`);
+  const ds = ["Mica đen 2mm", "Mica đen 3mm", ...mica, "Mica trắng 2mm + in UV", "Mica trắng 3mm + in UV", ...NEN_MAT, ...khoTam.map((t) => tenTam(t, loai)).filter(Boolean)];
+  const da = new Set(); return ds.filter((x) => { const k = x.toLowerCase(); if (da.has(k)) return false; da.add(k); return true; });
+}
+export const nenList = (khoTam = []) => { const da = new Set(NEN_MAT.map((x) => x.toLowerCase())); return [...NEN_MAT, ...khoTam.map((t) => tenTam(t)).filter((t) => t && /^(Alu|INOX)/.test(t) && !da.has(t.toLowerCase()) && da.add(t.toLowerCase()))]; };
 export const nhomOf = (m) => (m.startsWith("INOX") ? "03_LASER_INOX" : m.startsWith("Alu") ? "02_CNC_ALU" : "01_LASER_MICA");
 
 // ================= PHÂN TÍCH =================

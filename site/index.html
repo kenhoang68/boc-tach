@@ -488,10 +488,19 @@ $("#bienTabs").addEventListener("click", (e) => {
   progTarget = 1; worker.postMessage({ type: "bien", idx: +b.dataset.b, assign: assignAll(), nenMat: $("#nenMat").value });
 });
 $("#plateSel").onchange = (e) => { if (+e.target.value < 0) return; progTarget = 1; worker.postMessage({ type: "plate", idx: +e.target.value, loai, kho, S }); };
-function matOpts() { return R ? R.matList(kho, loai) : []; }
+// tấm vật liệu đã nhập trong Kho của app Quản lý (mica/alu/inox) — lưu lại trên máy để dùng cả khi mất mạng
+let khoTam = store.get("bt_khoTam", []);
+async function taiKhoTam() {
+  try {
+    const v = await AU.fbGet("antam/db/warehouse/materials"); const ds = (Array.isArray(v) ? v : Object.values(v || {})).filter((m) => m && m.name && (!m.group || ["mica", "alu", "inox"].includes(m.group)) && /^(mica|alu|inox)/i.test(String(m.name).trim()));
+    const ten = [...new Set(ds.map((m) => String(m.name).trim()))]; if (!ten.length) return;
+    khoTam = ten; store.set("bt_khoTam", ten); fillMatOptions(); if (A) renderAll();
+  } catch (e) { console.warn("kho vật liệu", e); }
+}
+function matOpts() { return R ? R.matList(kho, loai, khoTam) : []; }
 function fillMatOptions() {
   if (!R) return;
-  $("#nenMat").innerHTML = R.NEN_MAT.map((x) => `<option${A && A.nenMat === x ? " selected" : ""}>${esc(x)}</option>`).join("");
+  $("#nenMat").innerHTML = R.nenList(khoTam).map((x) => `<option${A && A.nenMat === x ? " selected" : ""}>${esc(x)}</option>`).join("");
   $("#bNhom").innerHTML = `<option value="">Nhóm…</option>` + NHOM.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
   $("#bMat").innerHTML = `<option value="">Vật liệu…</option>` + matOpts().map((x) => `<option>${esc(x)}</option>`).join("");
   $("#bDem").innerHTML = `<option value="">Đệm…</option>` + demOpts().map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
@@ -956,7 +965,7 @@ setInterval(async () => { if (AU.connected() && (await loadDon()) && $("#v5").cl
 // ---------- đăng nhập thợ (dùng chung với app cầu xe) ----------
 AU.initGate({ title: "Bóc Tách Lớp Biển", onState: ({ connected, who }) => {
   $("#whoPill").hidden = !who; $("#whoPill").textContent = who ? "Thợ: " + who.name : ""; $("#whoOut").hidden = !connected;
-  if (connected) { pullCloud(); loadDon().then((ok) => ok && moDonTuLink()); }
+  if (connected) { pullCloud(); taiKhoTam(); loadDon().then((ok) => ok && moDonTuLink()); }
 } });
 $("#whoOut").onclick = () => AU.logoutWorker();
 
