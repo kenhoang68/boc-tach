@@ -205,6 +205,16 @@ self.onmessage = async (ev) => {
       const lam = (bien.length ? bien : [{ A, qty: 1, on: true }]).filter((b) => b.on);
       if (!lam.length) throw new Error("Chưa chọn biển nào để làm");
       for (const b of lam) b.A.nenMat = m.nenMat;
+      // tự làm nét ảnh mờ ngay trên file đang mở (không đọc lại file → giữ nguyên nhóm/vật liệu/lỗ khoan đã gán)
+      if (m.net && !cap.daNet && lam.some((b) => b.A.els.some((e) => e.nhom !== "bo" && e.parts.some((p) => p.anh)))) {
+        prog("Đang mở AI làm nét ảnh (lần đầu tải khoảng 30MB)…", 0.01);
+        let ai = null, loiAI = "";
+        try { ai = await moAI(); } catch (e) { loiAI = String(e.message || e); }
+        const r = await lamNetPdf(mupdf, cap.doc, cap.images, { chiAnhThat: true, ai, onTick: async (p, msg) => { prog(msg, 0.02 + 0.3 * p); await new Promise((z) => setTimeout(z, 0)); } });
+        cap.daNet = true;
+        if (r.lam.length) for (const b of (bien.length ? bien : [{ A }])) for (const e of b.A.els) for (const p of e.parts) if (p.anh) p.anh.ras = null;
+        post("netAuto", { lam: r.lam, bo: r.bo, loiAI });
+      }
       const nhieu = lam.length > 1;
       prog("Đang vẽ ảnh in 300dpi…", 0.03);
       for (const b of lam) for (const e of b.A.els) if (e.nhom !== "bo") for (const p of e.parts) if (p.anh && !p.anh.ras) p.anh.ras = veAnh(mupdf, cap, p.anh.idx, p.anh.box, 300 / 25.4);

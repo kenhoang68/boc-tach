@@ -406,6 +406,7 @@ worker.onmessage = (ev) => {
   else if (m.type === "built") onBuilt(m);
   else if (m.type === "note") note2(m.msg);
   else if (m.type === "lamNet") onLamNet(m);
+  else if (m.type === "netAuto") { daNet = { lam: m.lam, bo: m.bo, loiAI: m.loiAI }; if (A && !A.vay && !A.qr) renderNet("#bNetRow", { nImg: A.nAnh }); }
   else if (m.type === "file") saveBlob(m.name, m.blob);
   else if (m.type === "allFiles") onAllFiles(m);
 };
@@ -510,7 +511,7 @@ const netMsg = (r) => (r.lam.length ? `✔ Đã làm nét ${r.lam.length} ảnh:
 function renderNet(id, m) { // nút làm nét ảnh: hiện khi file có ảnh
   const row = $(id); row.hidden = !m.nImg && !daNet;
   const bt = row.querySelector(".netbtn"); bt.disabled = !!daNet; bt.textContent = daNet ? "✔ Đã làm nét ảnh" : "✨ Làm nét ảnh";
-  row.querySelector(".netmsg").textContent = daNet ? netMsg(daNet) : `File có ${m.nImg} ảnh. Bấm để làm nét ảnh mờ trước khi ra file in (logo, hình vẽ, chibi…). Ảnh đã đủ nét, mã QR giữ nguyên.`;
+  row.querySelector(".netmsg").textContent = daNet ? netMsg(daNet) : id === "#bNetRow" ? `File có ${m.nImg} ảnh. Bấm Xuất file là app tự làm nét ảnh mờ (logo, hình vẽ, chibi…), giữ nguyên nhóm đã gán; ảnh đã đủ nét, mã QR giữ nguyên.` : `File có ${m.nImg} ảnh. Bấm để làm nét ảnh mờ trước khi ra file in (logo, hình vẽ, chibi…). Ảnh đã đủ nét, mã QR giữ nguyên.`;
 }
 for (const b of document.querySelectorAll(".netbtn")) b.onclick = () => { if (!A) return; b.disabled = true; progTarget = 1; worker.postMessage({ type: "lamNet" }); };
 function onLamNet(m) {
@@ -656,7 +657,7 @@ $("#go").onclick = () => {
   if (!A) return;
   go(3); built = null; $("#dl").disabled = true; $("#send").disabled = true; $("#sheets").innerHTML = ""; $("#files").innerHTML = ""; $("#psx").innerHTML = ""; $("#phieu").textContent = "—"; $("#err3").style.display = "none"; progTarget = 3;
   const SB = Object.assign({}, S, { ranhMau: loai === "led" && ranhChon >= 0 ? ranhList[ranhChon] : null });
-  worker.postMessage({ type: "build", loai, kho, S: SB, kh: $("#kh").value.trim(), ngay: fmt(new Date().toISOString()), ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll() });
+  worker.postMessage({ type: "build", loai, kho, S: SB, kh: $("#kh").value.trim(), ngay: fmt(new Date().toISOString()), ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll(), net: !!(A.nAnh && !daNet) });
 };
 function onBuilt(m) {
   progEl(3).box.classList.remove("on"); built = m;
