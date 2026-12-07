@@ -96,7 +96,7 @@ function ui() {
   const on = !!auth, manual = !$("gBack").hidden, showLogin = !on || manual;
   $("gate").hidden = !!who && on;
   $("gPin").hidden = showLogin; $("gLogin").hidden = !showLogin; $("gSetup").hidden = showLogin; $("gBack").hidden = !(showLogin && on);
-  $("gSub").textContent = showLogin ? (on ? "Kết nối máy bằng tài khoản khác." : "Máy này chưa kết nối. Quản lý nhập tài khoản Firebase (1 lần, dùng chung với app Cầu dắt xe).") : (employees.length ? "Chọn tên và nhập mã PIN để vào." : "Đang tải danh sách thợ…");
+  $("gSub").textContent = showLogin ? (on ? "Kết nối máy bằng tài khoản khác." : "Đăng nhập bằng email + mật khẩu của app Quản lý (hoặc quản lý kết nối máy 1 lần để thợ vào bằng PIN).") : (employees.length ? "Chọn tên và nhập mã PIN để vào." : "Đang tải danh sách thợ…");
   onChange({ connected: on, who });
 }
 async function loadEmployees() {
@@ -125,7 +125,14 @@ export async function initGate({ title, onState }) {
   $("gWho").addEventListener("change", () => $("gCode").focus());
   $("gConn").onclick = async () => {
     $("gConn").disabled = true; err("");
-    try { await login($("gEmail").value.trim(), $("gPass").value); $("gPass").value = ""; $("gBack").hidden = true; await loadEmployees(); }
+    try {
+      const em = $("gEmail").value.trim(); await login(em, $("gPass").value); $("gPass").value = ""; $("gBack").hidden = true;
+      // đăng nhập bằng tài khoản email của app Quản lý → vào luôn với tên trong app Quản lý (không cần chọn thợ/PIN)
+      let ten = em.split("@")[0];
+      try { const v = await fbGet("antam/db/accounts"); const ac = (Array.isArray(v) ? v : Object.values(v || {})).find((a) => a && String(a.email || "").trim().toLowerCase() === em.toLowerCase()); if (ac && ac.name) ten = ac.name; } catch (e) {}
+      who = { id: "tk:" + em.toLowerCase(), name: ten, email: em }; lsSet("cauxe_who", who);
+      await loadEmployees();
+    }
     catch (e) { err("Kết nối lỗi: " + e.message); }
     $("gConn").disabled = false;
   };

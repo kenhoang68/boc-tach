@@ -823,7 +823,7 @@ function renderDon() {
       : r.b <= 4 ? `<button class="btn" data-act="s5">▶ Bắt đầu sản xuất</button>` : r.b === 5 ? `<button class="btn" data-act="s6">✓ Xong – đã KCS</button>` : "";
     const fi = r.t.file, pre = r.t.pre, mb = (n) => (n / 1048576).toFixed(1) + " MB";
     const fiHtml = upMsg[r.k] ? `<div class="fi">⏳ ${esc(upMsg[r.k])}</div>`
-      : fi ? `<div class="fi">${pre && pre.thumb ? `<img src="${pre.thumb}" alt="Xem trước biển ${esc(r.ma)}">` : ""}<div>📎 <b>${esc(fi.name)}</b> · ${mb(fi.size)}${fi.gz ? ` (nén còn ${mb(fi.nen)})` : ""}<br><small>Gán bởi ${esc(fi.by || "?")} · ${esc(ngan(fi.at))}</small><br>${pre ? (pre.err ? `<span class="tr">File lỗi: ${esc(pre.err)} – sale gửi lại file khác</span>` : `<span class="tag ok">Đã phân tích sẵn</span> Khổ ${esc(pre.kho)} · ${pre.n} chi tiết`) : `<span class="tag">Chờ phân tích</span>`}</div></div>`
+      : fi ? `<div class="fi">${pre && pre.thumb ? `<img src="${pre.thumb}" alt="Xem trước biển ${esc(r.ma)}">` : ""}<div>📎 <b>${esc(fi.name)}</b> · ${mb(fi.size)}${fi.gz ? ` (nén còn ${mb(fi.nen)})` : ""}<br><small>Gán bởi ${esc(fi.by || "?")} · ${esc(ngan(fi.at))}</small><br>${pre ? (pre.err ? (/fetch|tải được file|kho file/i.test(pre.err) ? `<span class="tr">Chưa tải được file từ kho (${esc(pre.err)}) – app sẽ tự thử lại</span>` : `<span class="tr">File lỗi: ${esc(pre.err)} – sale gửi lại file khác</span>`) : `<span class="tag ok">Đã phân tích sẵn</span> Khổ ${esc(pre.kho)} · ${pre.n} chi tiết`) : `<span class="tag">Chờ phân tích</span>`}</div></div>`
       : r.t.fileXoa ? `<small class="mut">File thiết kế đã tự xoá khỏi kho ngày ${esc(ngan(r.t.fileXoa))}.</small>` : r.b <= 2 ? `<small class="mut">Chưa có file thiết kế – sale bấm “📎 Gán file thiết kế”.</small>` : "";
     const items = Array.isArray(o.items) && o.items.length ? o.items.map((x) => `${x.name || x.product || ""}${x.qty > 1 ? " ×" + x.qty : ""}`).join(", ") : o.product || "";
     return `<div class="dc b${r.b}${r.tre === "bt" ? " tre" : ""}" data-k="${esc(r.k)}">
@@ -923,12 +923,13 @@ function preAnalyse(f, lo) {
     const bytes = await f.arrayBuffer(); w.addEventListener("message", (ev) => { if (ev.data.type === "ready") w.postMessage({ type: "open", bytes, loai: lo || loai, kho, S }, [bytes]); }, { once: true });
   });
 }
-let preBusy = false;
+let preBusy = false; const preThu = new Set();
 async function preRun() {
   if (preBusy || !AU.connected()) return;
-  const now = Date.now(), r = TD.dsDon(donOrders, donTd).find((x) => x.b <= 2 && x.t.file && !x.t.pre && !(x.t.preClaim && now - Date.parse(x.t.preClaim) < 5 * 60e3));
+  const now = Date.now(), loiTai = (p) => p && p.err && /fetch|tải được file|kho file/i.test(p.err); // lỗi mạng/kho (không phải lỗi file) → thử lại 1 lần mỗi lần mở app
+  const r = TD.dsDon(donOrders, donTd).find((x) => x.b <= 2 && x.t.file && (!x.t.pre || (loiTai(x.t.pre) && !preThu.has(x.k))) && !(x.t.preClaim && now - Date.parse(x.t.preClaim) < 5 * 60e3));
   if (!r) return;
-  preBusy = true; const k = r.k, path = r.t.file.path;
+  preBusy = true; const k = r.k, path = r.t.file.path; preThu.add(k);
   try {
     await AU.fbPatch("antam/boctach/tiendo/" + k, { preClaim: new Date().toISOString() }); // máy khác thấy thì khỏi làm trùng
     let pre; try { pre = await preAnalyse(await tkFile(r.t.file), TD.doanLoai(r.o)); } catch (e) { pre = { err: String(e.message || e).slice(0, 160), at: new Date().toISOString() }; }
