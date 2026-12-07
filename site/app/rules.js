@@ -56,8 +56,35 @@ export function tenTam(ten, loai) {
 // khoTam: danh sách tên tấm (mica/alu/inox) lấy từ Kho của app Quản lý — thêm đủ vào danh sách chọn
 export function matList(kho, loai, khoTam = []) {
   const mica = kho.map((k) => `${k.ten} ${loai === "led" || loai === "re" ? "2mm" : "3mm"}`);
-  const ds = ["Mica đen 2mm", "Mica đen 3mm", ...mica, "Mica trắng 2mm + in UV", "Mica trắng 3mm + in UV", ...NEN_MAT, ...khoTam.map((t) => tenTam(t, loai)).filter(Boolean)];
+  const ds = ["Mica đen 2mm", "Mica đen 3mm", ...mica, "Mica trắng 2mm + in UV", "Mica trắng 3mm + in UV", "Mica trắng sữa 2mm + in UV", "Mica trắng sữa 3mm + in UV", ...NEN_MAT, ...khoTam.map((t) => tenTam(t, loai)).filter(Boolean)];
   const da = new Set(); return ds.filter((x) => { const k = x.toLowerCase(); if (da.has(k)) return false; da.add(k); return true; });
+}
+// ---- khảm màu: chi tiết 2 màu (vd lá cờ đỏ + sao vàng) → cắt màu chính thủng chỗ màu phụ, màu phụ cắt riêng ghép vào ----
+// vật liệu ghi dạng "Mica đỏ 3mm ⊕ khảm Mica vàng 3mm"
+export const KHAM = " ⊕ khảm ";
+export const tachKham = (m) => { const i = String(m || "").indexOf(KHAM); return i < 0 ? null : [m.slice(0, i), m.slice(i + KHAM.length)]; };
+const hexR = (rgb) => toHex(rgb.map((v) => Math.round(v * 12) / 12));
+// phần nhìn thấy của từng mảng (mảng vẽ sau che mảng vẽ trước), gom theo màu
+function vungMau(e) {
+  const ps = e.parts.filter((p) => !p.anh), out = new Map();
+  ps.forEach((p, i) => { const sau = ps.slice(i + 1).filter((q) => hexR(q.rgb) !== hexR(p.rgb)); const g = sau.length ? G.diff(p.g, G.union(...sau.map((q) => q.g))) : p.g;
+    const k = hexR(p.rgb), o = out.get(k) || { hex: k, rgb: p.rgb, g: [], parts: [] }; o.g = G.union(o.g, g); o.parts.push(p); out.set(k, o); });
+  for (const o of out.values()) o.a = G.area(o.g);
+  return [...out.values()].sort((a, b) => b.a - a.a);
+}
+// màu phụ nằm trong chi tiết (đủ lớn để cắt khảm): [{hex, a}] — rỗng nếu chi tiết 1 màu / ảnh / quá nhiều màu
+export function mauPhu(e) {
+  if (!e.parts || e.kind === "anh" || e.kind === "screw" || e.kind === "panel" || e.parts.length < 2) return [];
+  const nMau = new Set(e.parts.filter((p) => !p.anh).map((p) => hexR(p.rgb))).size; if (nMau < 2 || nMau > 3) return [];
+  const vs = vungMau(e); if (vs.length < 2 || vs.length > 3) return [];
+  return vs.slice(1).filter((v) => v.a >= 4 && v.a <= 0.6 * e.a).map((v) => ({ hex: v.hex, a: Math.round(v.a), g: v.g, parts: v.parts }));
+}
+// gợi ý vật liệu khảm: màu chính + màu phụ lấy từ kho mica (màu phụ không có trong kho → mica trắng in UV)
+export function khamGoiY(hexChinh, hexPhu, kho, S, loai) {
+  const day = loai === "led" || loai === "re" ? "2mm" : "3mm", rgb = (h) => hex2(h).map((v) => v / 255);
+  const a = khoMatch(rgb(hexChinh), kho, S), b = khoMatch(rgb(hexPhu), kho, S);
+  if (!a) return null;
+  return `${a} ${day}${KHAM}${b && b !== a ? `${b} ${day}` : `Mica trắng ${day} + in UV`}`;
 }
 export const nenList = (khoTam = []) => { const da = new Set(NEN_MAT.map((x) => x.toLowerCase())); return [...NEN_MAT, ...khoTam.map((t) => tenTam(t)).filter((t) => t && /^(Alu|INOX)/.test(t) && !da.has(t.toLowerCase()) && da.add(t.toLowerCase()))]; };
 export const nhomOf = (m) => (m.startsWith("INOX") ? "03_LASER_INOX" : m.startsWith("Alu") ? "02_CNC_ALU" : "01_LASER_MICA");
@@ -404,9 +431,20 @@ function bocBien(A, loai, S, tag) {
       const r = giuLoi(G.diff(g, G.union(...children.map((c) => c.gc))), 1, S.loiTo); g = r.g; cau[e.id] = r.cau; notes.push(`${e.name}: ` + (r.notes.join("; ") || "không có lõi rời"));
     }
     if (isAlu(e.mat)) g = G.offset(G.offset(g, R, "round"), -R, "round");
+    const km = tachKham(e.mat); e.khamG = null;
+    if (km) { // màu chính thủng chỗ màu phụ; màu phụ cắt đúng hình đó, ghép vào lỗ (dán xuống lớp chân/đệm bên dưới)
+      const phu = mauPhu(e), kg = phu.length ? G.inter(G.union(...phu.map((p) => p.g)), g) : [];
+      if (G.area(kg) > 1) {
+        e.khamG = kg; g = G.diff(g, kg);
+        phoi.push({ mat: km[1].replace(" + in UV", ""), ma: `${tag}CT${e.id}-KHAM`, g: kg });
+        if (km[1].includes("+ in UV")) prints.push({ ten: `${tag}CT${e.id}-KHAM_${slug(e.name)}`, mat: km[1].replace(" + in UV", ""), piece: kg, items: phu.flatMap((p) => p.parts), opts: { vungIn: G.offset(kg, -S.thuMau), vungTrang: G.offset(kg, -S.thuMau - S.thuTrang) } });
+        notes.push(`${e.name}: khảm — ${km[0]} cắt thủng, ${km[1]} cắt rời ghép vào lỗ`);
+      }
+    }
     e.pieceG = g;
-    phoi.push({ mat: e.mat.replace(" + in UV", ""), ma: `${tag}CT${e.id}`, g });
-    if (e.mat.includes("+ in UV")) prints.push({ ten: `${tag}CT${e.id}_${slug(e.name)}`, mat: e.mat.replace(" + in UV", ""), piece: g, items: e.parts, opts: { vungIn: G.offset(g, -S.thuMau), vungTrang: G.offset(g, -S.thuMau - S.thuTrang) } });
+    const matChinh = km ? km[0] : e.mat;
+    phoi.push({ mat: matChinh.replace(" + in UV", ""), ma: `${tag}CT${e.id}`, g });
+    if (matChinh.includes("+ in UV")) prints.push({ ten: `${tag}CT${e.id}_${slug(e.name)}`, mat: matChinh.replace(" + in UV", ""), piece: g, items: e.parts, opts: { vungIn: G.offset(g, -S.thuMau), vungTrang: G.offset(g, -S.thuMau - S.thuTrang) } });
     // đệm / chân
     if (e.dem) {
       const layers = loai === "led" ? { "3": ["Mica cháo 3mm"], "5": ["Mica cháo 5mm"], "3+5": ["Mica cháo 3mm", "Mica cháo 5mm"], "3+3": ["Mica cháo 3mm", "Mica cháo 3mm"] }[e.dem] : { "3": ["Mica trong 3mm"], "5": ["Mica trong 5mm"], "3+5": ["Mica trong 3mm", "Mica trong 5mm"], "3+3": ["Mica trong 3mm", "Mica trong 3mm"] }[e.dem];

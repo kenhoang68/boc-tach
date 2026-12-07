@@ -28,7 +28,7 @@ function simplify(g, tol = 0.15) {
 }
 function elView(e) {
   return { id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber,
-    parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem };
+    parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
 }
 async function renderPreview() { // ảnh biển (mọi chi tiết đúng màu) để hiển thị
   const s = 3, PB = A.VB, W = Math.ceil((PB[2] - PB[0] + 8) * s), H = Math.ceil((PB[3] - PB[1] + 8) * s);
@@ -266,7 +266,11 @@ async function renderThanhPham(loai, S, A) {
   const drawEl = (e) => {
     const noi = e.nhom === "noi" || e.nhom === "panel";
     if (noi) { c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 6; c.shadowOffsetX = 3; c.shadowOffsetY = 4; }
-    if (noi && !/in UV/.test(e.mat)) { c.fillStyle = COL(e.mat); c.fill(path(e.g), "evenodd"); }
+    const km = noi && R.tachKham(e.mat);
+    if (km) { // khảm: màu chính + màu phụ ghép vào lỗ
+      c.fillStyle = COL(km[0]); c.fill(path(e.g), "evenodd");
+      if (e.khamG) { c.shadowColor = "transparent"; if (/in UV/.test(km[1])) for (const p of R.mauPhu(e).flatMap((x) => x.parts)) { c.fillStyle = R.toHex(p.rgb); c.save(); c.clip(path(e.khamG), "evenodd"); c.fill(path(p.g), "evenodd"); c.restore(); } else { c.fillStyle = COL(km[1]); c.fill(path(e.khamG), "evenodd"); } }
+    } else if (noi && !/in UV/.test(e.mat)) { c.fillStyle = COL(e.mat); c.fill(path(e.g), "evenodd"); }
     else for (const p of e.parts) { if (p.anh) anhs.push(p.anh); else { c.fillStyle = R.toHex(p.rgb); c.fill(path(p.g), "evenodd"); } }
     if (noi) c.restore();
   };
