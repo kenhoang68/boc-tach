@@ -48,7 +48,7 @@ header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;
   <h1>Bóc Tách Lớp Biển<small>An Tâm Decor · file cắt + file in từ thiết kế sale</small></h1>
   <nav class="steps"><button class="st on" id="s1">1 · Tải file</button><span>›</span><button class="st" id="s2">2 · Gán nhóm chi tiết</button><span>›</span><button class="st" id="s3">3 · Xuất file</button></nav>
   <nav class="prod" aria-label="Sản phẩm"><a class="on" href="./index.html">Biển</a><a href="./cauxe.html">Cầu dắt xe</a></nav>
-  <div class="hd-r"><span id="donLbl"></span><span id="whoPill" class="pill" hidden></span><button id="whoOut" hidden>Đăng xuất</button><button id="openDon">Đơn hàng <b id="donBadge" class="bdg" hidden></b></button><button id="openHist">Lịch sử</button><button id="openSet">Cài đặt</button></div>
+  <div class="hd-r"><span id="donLbl"></span><span id="whoPill" class="pill" hidden></span><button id="whoOut" hidden>Đăng xuất</button><button id="openDon">Đơn hàng <b id="donBadge" class="bdg" hidden></b></button><button id="openTk">Thống kê</button><button id="openHist">Lịch sử</button><button id="openSet">Cài đặt</button></div>
 </header>
 
 <style>
@@ -314,6 +314,31 @@ pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;backgrou
     <p class="mut" style="margin:0 0 12px;font-size:13px"><span id="dWhere"></span> Đơn biển đã <b>xác nhận</b> trên POS tự vào “Chờ bóc tách”. Đỏ = quá 24h chưa bóc tách xong; vàng = đứng 1 bước quá 48h. Bóc tách “Gửi sang máy xưởng” → đơn vào <b>Chờ xưởng tiếp nhận</b>; xưởng tích từng file đã cắt, quá 3 giờ không tích thêm thì báo <b>Bỏ dở</b>. Tự cập nhật mỗi phút.</p>
     <div class="dl" id="dlist"></div>
   </div>
+</section>
+<style>
+#v6 .hbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}#v6 .hbar select{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--soft);font-size:14px;min-height:40px}
+.tk-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tk-k div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}.tk-k b{display:block;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums}.tk-k small{color:var(--mut);font-size:12px}
+.tk-now{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:0 0 14px}.tk-now div{background:var(--soft);border-radius:9px;padding:7px 9px;font-size:12px;color:var(--mut)}.tk-now b{display:block;font-size:18px;color:var(--ink)}.tk-now .canh b{color:#d62828}
+.tk-ch{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px}
+.ch{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.ch h3{margin:0 0 2px;font-size:14px}.ch small{color:var(--mut);font-size:12px}
+.ch .cols{display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid var(--line);margin-top:10px}
+.ch .cols span{flex:1;display:flex;align-items:flex-end;height:100%;cursor:default}.ch .cols i{display:block;width:100%;min-height:0;border-radius:4px 4px 0 0;background:var(--g)}.ch.xu .cols i{background:#3b82f6}.ch .cols span:hover i{filter:brightness(1.15)}
+.ch .ax{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:3px}
+#tkTip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;padding:5px 8px;border-radius:7px;z-index:50;white-space:nowrap}
+.tk-t{width:100%;border-collapse:collapse;font-size:13px}.tk-t th,.tk-t td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}.tk-t th:first-child,.tk-t td:first-child{text-align:left}.tk-t td{font-variant-numeric:tabular-nums}.tk-t th{font-size:12px;color:var(--mut);font-weight:600}
+</style>
+<section class="view" id="v6">
+  <div class="card">
+    <h2>Thống kê <span class="mut" id="tkWho" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
+    <div class="hbar"><div class="seg" id="tkSeg"><button data-n="0">Hôm nay</button><button data-n="6" class="on">7 ngày</button><button data-n="29">30 ngày</button></div><select id="tkNg" aria-label="Xem của ai" hidden></select></div>
+    <div class="tk-now" id="tkNow"></div>
+    <div class="tk-k" id="tkK"></div>
+    <div class="tk-ch" id="tkCh"></div>
+    <div style="overflow:auto"><table class="tk-t" id="tkT"></table></div>
+    <p class="mut" style="font-size:12.5px;margin:10px 0 0">Tính theo người bấm từng bước trong app (bóc tách xuất file, gửi xưởng, tiếp nhận, tích file, xong KCS). Đơn POS lấy 45 ngày gần nhất.</p>
+  </div>
+  <div id="tkTip" hidden></div>
 </section>
 </main>
 <dialog id="zoom"><div class="dlg"><h2 id="zoomT"></h2><img id="zoomI" alt=""><div class="act"><button class="btn2" id="zoomDl">Tải PNG</button><button class="btn2" id="zoomPr">In phiếu</button><button class="btn" id="zoomX" style="flex:1">Đóng</button></div></div></dialog>
@@ -832,8 +857,9 @@ async function loadDon() {
   donBadge(); preRun(); donKho(); return true;
 }
 function donBadge() {
-  const ds = TD.dsDon(donOrders, donTd), cho = ds.filter((r) => (laXuong() ? r.b === 4 : r.b <= 2)).length, tre = ds.filter((r) => r.bd || (!laXuong() && r.tre)).length, el = $("#donBadge");
-  el.hidden = !cho && !tre; el.textContent = tre ? `${cho} · ${tre} ${laXuong() ? "bỏ dở" : "trễ"}` : cho; el.classList.toggle("red", !!tre);
+  const ds = TD.dsDon(donOrders, donTd), cho = ds.filter((r) => (laXuong() ? r.b === 4 : r.b <= 2)).length, el = $("#donBadge");
+  const nTre = laXuong() ? 0 : ds.filter((r) => r.tre).length, nBd = ds.filter((r) => r.bd).length, tre = nTre + nBd;
+  el.hidden = !cho && !tre; el.textContent = [cho, nTre && nTre + " trễ", nBd && nBd + " bỏ dở"].filter((x) => x !== 0 && x !== "").join(" · ") || "0"; el.classList.toggle("red", !!tre);
 }
 function renderDon() {
   if (!AU.connected()) { $("#dcount").textContent = ""; $("#dlist").innerHTML = `<div class="empty">Máy chưa kết nối nên chưa lấy được đơn từ app Quản lý. Bấm “Đổi thợ” → quản lý kết nối máy.</div>`; return; }
@@ -1015,7 +1041,41 @@ $("#dq").oninput = renderDon;
 $("#dseg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; donF = b.dataset.f; for (const x of $("#dseg").children) x.classList.toggle("on", x === b); renderDon(); };
 $("#dReload").onclick = async () => { await loadDon(); renderDon(); };
 $("#openDon").onclick = async () => { go(5); renderDon(); if (await loadDon()) renderDon(); };
-setInterval(async () => { if (AU.connected() && (await loadDon()) && $("#v5").classList.contains("on")) renderDon(); }, 60000);
+setInterval(async () => { if (AU.connected() && (await loadDon())) { if ($("#v5").classList.contains("on")) renderDon(); if ($("#v6").classList.contains("on")) renderTk(); } }, 60000);
+
+// ---------- thống kê: admin / người được “xem tất cả” thấy cả xưởng, còn lại chỉ thấy việc của mình ----------
+const TK = await import("./app/thongke.js");
+let tkN = 6;
+const xemTatCa = () => laAdmin() || (toi && toi.tk === "tatca");
+const so = (n) => (n == null ? "—" : n.toLocaleString("vi-VN"));
+const gioTb = (h) => (h == null ? "—" : h < 1 ? Math.round(h * 60) + " phút" : h < 48 ? (Math.round(h * 10) / 10).toLocaleString("vi-VN") + " giờ" : (Math.round(h / 2.4) / 10).toLocaleString("vi-VN") + " ngày");
+function renderTk() {
+  const all = xemTatCa(), wk = AU.worker(), sel = $("#tkNg");
+  if (!AU.connected() || !wk) { $("#tkK").innerHTML = `<div class="empty">Đăng nhập để xem thống kê.</div>`; $("#tkNow").innerHTML = $("#tkCh").innerHTML = $("#tkT").innerHTML = ""; return; }
+  if (!donLoaded) { $("#tkK").innerHTML = `<div class="empty">Đang tải…</div>`; return; }
+  const ten = all ? sel.value : wk.name, tu = TK.dauNgay(tkN), r = TK.thongKe(donTd, donOrders, { tu, ten });
+  sel.hidden = !all;
+  if (all) { const cu = sel.value, ds = [...new Set([...nhanSu.filter((n) => n.vt !== "khong").map((n) => n.ten), ...TK.thongKe(donTd, donOrders, { tu: 0 }).nguoi.map((p) => p.ten)])].filter((x) => x && x !== "?").sort((a, b) => a.localeCompare(b, "vi"));
+    sel.innerHTML = `<option value="">Cả xưởng</option>` + ds.map((n) => `<option${n === cu ? " selected" : ""}>${esc(n)}</option>`).join(""); }
+  $("#tkWho").textContent = "· " + (ten ? (ten === wk.name && !all ? "việc của anh/chị " : "") + ten : "cả xưởng") + " · " + (tkN ? `${tkN + 1} ngày gần nhất` : "hôm nay");
+  // đang có trên chuyền (chỉ người xem cả xưởng)
+  const now = TD.dsDon(donOrders, donTd);
+  $("#tkNow").innerHTML = all && !ten ? TD.BUOC.slice(0, 5).map((t, i) => `<div><b>${now.filter((x) => x.b === i + 1).length}</b>${t}</div>`).join("") + `<div class="canh"><b>${now.filter((x) => x.tre).length}</b>Trễ</div><div class="canh"><b>${now.filter((x) => x.bd).length}</b>Bỏ dở</div>` : "";
+  const k = r.kpi;
+  $("#tkK").innerHTML = [[k.bt, "Đơn bóc tách xong"], [k.gui, "Đơn gửi xưởng"], [k.nhan, "Đơn xưởng tiếp nhận"], [k.file, "File xưởng đã cắt"], [k.kcs, "Đơn xong KCS"], [gioTb(r.gioBT), "TB tạo đơn → bóc tách xong", 1], [gioTb(r.gioSX), "TB gửi xưởng → xong KCS", 1]]
+    .map(([v, t, txt]) => `<div><b>${txt ? v : so(v)}</b><small>${t}</small></div>`).join("");
+  const ch = (key, tit, cls) => { const mx = Math.max(1, ...r.ngay.map((d) => d[key])), tong = r.ngay.reduce((t, d) => t + d[key], 0), dd = (d) => d.slice(8) + "/" + +d.slice(5, 7);
+    return `<div class="ch ${cls}"><h3>${tit}</h3><small>Tổng ${so(tong)} · cao nhất ${so(Math.max(0, ...r.ngay.map((d) => d[key])))}/ngày</small><div class="cols" role="img" aria-label="${tit}: ${r.ngay.map((d) => dd(d.d) + " " + d[key]).join(", ")}">${r.ngay.map((d) => `<span data-tip="${dd(d.d)}: ${d[key]} ${cls === "xu" ? (key === "file" ? "file" : "đơn") : "đơn"}"><i style="height:${(d[key] / mx) * 100}%"></i></span>`).join("")}</div><div class="ax"><span>${dd(r.ngay[0].d)}</span><span>${dd(r.ngay.at(-1).d)}</span></div></div>`; };
+  $("#tkCh").innerHTML = tkN ? ch("bt", "Đơn bóc tách xong mỗi ngày", "") + ch("file", "File xưởng cắt mỗi ngày", "xu") + ch("kcs", "Đơn xong KCS mỗi ngày", "xu") : "";
+  $("#tkT").innerHTML = r.nguoi.length ? `<thead><tr><th>Nhân sự</th><th>Bóc tách xong</th><th>TB 1 đơn bóc tách</th><th>Gửi xưởng</th><th>Tiếp nhận</th><th>File đã cắt</th><th>Xong KCS</th></tr></thead><tbody>` +
+    r.nguoi.map((p) => `<tr><td><b>${esc(p.ten)}</b></td><td>${so(p.bt)}</td><td>${gioTb(p.gioBT)}</td><td>${so(p.gui)}</td><td>${so(p.nhan)}</td><td>${so(p.file)}</td><td>${so(p.kcs)}</td></tr>`).join("") + "</tbody>"
+    : `<tbody><tr><td class="mut">Chưa có việc nào trong khoảng này.</td></tr></tbody>`;
+}
+$("#tkSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; tkN = +b.dataset.n; for (const x of $("#tkSeg").children) x.classList.toggle("on", x === b); renderTk(); };
+$("#tkNg").onchange = renderTk;
+$("#tkCh").onmousemove = (e) => { const s = e.target.closest("[data-tip]"), tip = $("#tkTip"); tip.hidden = !s; if (s) { tip.textContent = s.dataset.tip; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY - 30 + "px"; } };
+$("#tkCh").onmouseleave = () => ($("#tkTip").hidden = true);
+$("#openTk").onclick = async () => { go(6); renderTk(); if (await loadDon()) renderTk(); };
 
 // ---------- đăng nhập thợ (dùng chung với app cầu xe) ----------
 // ---------- nhân sự & vai trò (tài khoản đồng bộ từ app Quản lý) ----------
@@ -1082,7 +1142,7 @@ $("#whoOut").onclick = () => { // xưởng về mà còn đơn cắt dở chưa 
 };
 
 // ---------- điều hướng ----------
-function go(n) { for (const [v, b] of [[4, "#openHist"], [5, "#openDon"]]) { $("#v" + v).classList.toggle("on", n === v); $(b).style.background = n === v ? "#fff" : ""; $(b).style.color = n === v ? "var(--g)" : ""; } for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", n < 4 && i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }
+function go(n) { for (const [v, b] of [[4, "#openHist"], [5, "#openDon"], [6, "#openTk"]]) { $("#v" + v).classList.toggle("on", n === v); $(b).style.background = n === v ? "#fff" : ""; $(b).style.color = n === v ? "var(--g)" : ""; } for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", n < 4 && i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }
 $("#s1").onclick = () => go(1); $("#s2").onclick = () => A && go(2); $("#s3").onclick = () => built && go(3);
 
 // ---------- cài đặt ----------
