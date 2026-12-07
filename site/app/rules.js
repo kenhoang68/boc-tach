@@ -39,12 +39,14 @@ export const nhomOf = (m) => (m.startsWith("INOX") ? "03_LASER_INOX" : m.startsW
 // ================= PHÂN TÍCH =================
 export function analyze(cap, S = DEFAULT_SET, sampler = null) { return analyzeFull(cap, S, sampler).A; }
 export function analyzeFull(cap, S = DEFAULT_SET, sampler = null) {
-  const shapes = [];
+  const shapes = [], khungG = new WeakMap();
   for (const s of cap.shapes) {
-    if (s.alpha !== undefined && s.alpha < 0.05) continue;
+    if (s.alpha !== undefined && s.alpha < 0.15) continue; // gần như trong suốt (vân xước, ánh sáng mockup…) → không phải vật liệu
     let g;
     if (s.kind === "stroke") { if (s.width < 0.2) continue; g = G.strokeToPoly(s.rings, s.closed, s.width); }
     else g = G.fromRings(s.rings, s.eo);
+    // sale hay phóng to vân vật liệu rồi lồng vào khung (clip mask): chỉ lấy phần nằm trong khung
+    if (s.clips && s.clips.length) for (const c of s.clips) { let k = khungG.get(c); if (!k) khungG.set(c, (k = G.fromRings(c.rings, c.eo))); if (k.length) g = G.inter(g, k); }
     if (!g.length) continue;
     const a = G.area(g); if (a < 0.02) continue;
     shapes.push({ kind: s.kind, g, rgb: s.rgb || [0.8, 0.8, 0.8], b: G.bounds(g), a, src: s });

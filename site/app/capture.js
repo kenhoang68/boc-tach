@@ -86,27 +86,39 @@ export function capture(mupdf, bytes) {
   for (let pi = 0, n = doc.countPages(); pi < n; pi++) {
     const page = doc.loadPage(pi), pb = page.getBounds(), off = offX - pb[0], M = [1, 0, 0, 1, off, -pb[1]];
     const clipStack = [];
+    const nhom = [1]; // độ mờ cộng dồn của các nhóm trong suốt (hiệu ứng mockup hay để cả nhóm mờ 5–10%)
+    const matNa = []; // đang vẽ nội dung mặt nạ (opacity mask): gom hình làm khung, không phải chi tiết
+    const khung = () => clipStack.filter((c) => c && c.rings.length); // các khung cắt (clip) đang bao hình: phần nhìn thấy = giao với tất cả
+    const mo = (a) => (a == null ? 1 : a) * nhom[nhom.length - 1];
     const out = new mupdf.Buffer();
     const writer = new mupdf.DocumentWriter(out, "svg", "text=path");
     const svgDev = writer.beginPage(pb);
     const dev = new mupdf.Device({
       fillPath(path, eo, ctm, cs, color, alpha) {
         const { rings } = pathRings(path, ctm);
-        if (rings.length) shapes.push({ kind: "fill", rings, eo, rgb: toRGB(cs, color), alpha });
+        if (matNa.length) { matNa[matNa.length - 1].push(...rings); return; }
+        if (rings.length) shapes.push({ kind: "fill", rings, eo, rgb: toRGB(cs, color), alpha: mo(alpha), clips: khung() });
       },
       strokePath(path, stroke, ctm, cs, color, alpha) {
         const { rings, closed } = pathRings(path, ctm);
+        if (matNa.length) return;
         const sc = Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2]));
         const w = stroke.getLineWidth() * sc * K;
-        if (rings.length && w > 0) shapes.push({ kind: "stroke", rings, closed, width: w, rgb: toRGB(cs, color), alpha });
+        if (rings.length && w > 0) shapes.push({ kind: "stroke", rings, closed, width: w, rgb: toRGB(cs, color), alpha: mo(alpha), clips: khung() });
       },
       clipPath(path, eo, ctm) { const { rings } = pathRings(path, ctm); clipStack.push({ rings, eo }); },
       clipText() { clipStack.push(null); }, clipStrokeText() { clipStack.push(null); }, clipImageMask() { clipStack.push(null); }, clipStrokePath(p, st) { clipStack.push(null); try { st.destroy(); } catch (e) {} },
       popClip() { clipStack.pop(); },
+      beginMask(area) { matNa.push([]); matNa[matNa.length - 1].vung = area; },
+      endMask() { const r = matNa.pop() || [], a = r.vung; // mặt nạ = khung nhìn thấy; đóng lại ở popClip tương ứng
+        const rings = r.length ? r : a && isFinite(a[0]) && a[2] - a[0] < 1e6 ? [[[a[0] * K, a[1] * K], [a[2] * K, a[1] * K], [a[2] * K, a[3] * K], [a[0] * K, a[3] * K]]] : [];
+        clipStack.push(rings.length ? { rings, eo: false } : null); },
+      beginGroup(area, cs, iso, ko, bm, a) { nhom.push(mo(a)); }, endGroup() { if (nhom.length > 1) nhom.pop(); },
       fillShade(shade, ctm, alpha) { try { shade.constructor._finalizer.unregister(shade); } catch (e) {} // MuPDF.js không keep shade -> tránh giải phóng 2 lần
-        for (let k = clipStack.length - 1; k >= 0; k--) { const c = clipStack[k]; if (c && c.rings.length) { shapes.push({ kind: "shade", rings: c.rings, eo: c.eo, rgb: null, alpha, shadeRef: { ctm }, page: pi }); break; } }
+        if (matNa.length) { const c = khung().pop(); if (c) matNa[matNa.length - 1].push(...c.rings); return; }
+        for (let k = clipStack.length - 1; k >= 0; k--) { const c = clipStack[k]; if (c && c.rings.length) { shapes.push({ kind: "shade", rings: c.rings, eo: c.eo, rgb: null, alpha: mo(alpha), clips: khung(), shadeRef: { ctm }, page: pi }); break; } }
       },
-      fillImage(img, ctm) { const p = [mul(ctm, 0, 0), mul(ctm, 1, 0), mul(ctm, 0, 1), mul(ctm, 1, 1)]; const xs = p.map((q) => q[0] * K), ys = p.map((q) => q[1] * K); const bx = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; try { bx.px = [img.getWidth(), img.getHeight()]; } catch (e) {} bx.that = laAnhThat(mupdf, img); images.push(bx); },
+      fillImage(img, ctm) { const p = [mul(ctm, 0, 0), mul(ctm, 1, 0), mul(ctm, 0, 1), mul(ctm, 1, 1)]; const xs = p.map((q) => q[0] * K), ys = p.map((q) => q[1] * K); const bx = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; if (matNa.length) { matNa[matNa.length - 1].push([[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]]); return; } try { bx.px = [img.getWidth(), img.getHeight()]; } catch (e) {} bx.that = laAnhThat(mupdf, img); images.push(bx); },
       fillText(text, ctm, cs, color, alpha) { nText++; svgDev.fillText(text, ctm, cs, color, alpha); },
     });
     page.run(dev, M); // toạ độ trang này: dời sang phải offX
