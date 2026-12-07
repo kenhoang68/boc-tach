@@ -81,3 +81,18 @@ test("đoán loại: ưu tiên loại gán ở app Quản lý → tên file → 
   // không có cây sản phẩm: vẫn đọc chữ trong tên loại gán
   assert.equal(TD.doanLoai({ product: "Biển số nhà", spec: "Biển số nhà ALU" }), "trung_alu");
 });
+
+test("file cắt gửi xưởng: % tích xong, bỏ dở khi quá 3 giờ không tích thêm", () => {
+  const cat = { files: TD.catTuFiles([{ path: "01_LASER_MICA/Mica trắng 3mm.dxf" }, { path: "02_CNC_ALU/Alu ghi.dxf" }, { path: "1_PHIEU.txt" }]) };
+  assert.equal(cat.files.length, 2); // phiếu ở thư mục gốc không tính
+  const k1 = TD.khoaFile("01_LASER_MICA/Mica trắng 3mm.dxf");
+  assert.ok(!/[./]/.test(k1));
+  let t = { s2: at(9), s3: at(8), s4: at(7), s5: at(6), cat, catOk: { [k1]: at(5) } };
+  const c = TD.catOf(t); assert.equal(c.n, 2); assert.equal(c.xong, 1); assert.equal(c.pct, 50);
+  assert.deepEqual(TD.boDo(t, now), { con: 1, gio: 5 });
+  t = { ...t, catOk: { ...t.catOk, x: at(1) }, s5: at(1) }; assert.equal(TD.boDo(t, now), null); // vừa tiếp nhận 1 giờ
+  t = { ...t, catOk: { [k1]: at(5), [TD.khoaFile("02_CNC_ALU/Alu ghi.dxf")]: at(4) } }; assert.equal(TD.catOf(t).pct, 100); assert.equal(TD.boDo(t, now), null);
+  assert.equal(TD.boDo({ s4: at(9), cat }, now), null); // chưa tiếp nhận thì chưa tính bỏ dở
+  const ds = TD.dsDon([don("o1"), don("o2")], { o2: { s2: at(9), s3: at(8), s4: at(7), s5: at(6), cat, catOk: { [k1]: at(5) } } }, now);
+  assert.equal(ds[0].k, "o2"); assert.ok(ds[0].bd); // bỏ dở lên đầu
+});

@@ -34,7 +34,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--g);ma
 header{background:var(--g);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
 .logo{width:36px;height:36px;border-radius:9px;background:#fff;color:var(--g);display:grid;place-items:center;font-weight:800}
 header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;font-weight:400;font-size:12px;opacity:.85}
-.steps{display:flex;gap:6px;align-items:center;margin-left:18px;flex-wrap:wrap}
+.steps{display:flex;gap:6px;align-items:center;margin-left:18px;flex-wrap:wrap}.steps[hidden]{display:none}
 .st{padding:7px 13px;border-radius:20px;background:rgba(255,255,255,.12);color:#cfe6d6;font-weight:600;font-size:13px;border:0}
 .st.done{background:rgba(255,255,255,.22);color:#fff}.st.on{background:#fff;color:var(--g)}
 .hd-r{margin-left:auto;display:flex;gap:8px;align-items:center}
@@ -299,13 +299,19 @@ pre{white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;backgrou
 .dc .ac{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.dc .ac .btn{min-height:38px;padding:7px 14px}
 .dc .ac a{font-size:12.5px;color:var(--mut);margin-left:auto}
 .fi{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:9px;padding:8px 10px;font-size:13px}.fi img{width:120px;height:86px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;flex:none}.fi small{color:var(--mut)}.fi .tr{display:inline-block;margin-top:2px}
+.cat{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px;display:grid;gap:6px}
+.cat-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.cat-h .bar{flex:1;min-width:120px;height:10px}.cat-h .bar i{background:#3b82f6}.cat-h .bar.full i{background:var(--g)}.cat-h small{color:var(--mut)}
+.cat-g>span{display:block;font-size:11.5px;font-weight:700;color:var(--mut);margin:2px 0}
+.cf{display:flex;gap:8px;align-items:center;margin:0;padding:5px 6px;border-radius:7px;font-size:13px;color:var(--ink);cursor:pointer}.cf:hover{background:var(--soft)}
+.cf input{width:20px;height:20px;flex:none;accent-color:var(--g)}.cf.ok span{text-decoration:line-through;color:var(--mut)}.cf small{margin-left:auto;color:var(--mut);font-size:11.5px;text-align:right}
+.dc.bodo{border-left-color:#d62828}
 @media(max-width:700px){.sp div{font-size:10px}.sp div small{display:none}}
 </style>
 <section class="view" id="v5">
   <div class="card">
     <h2>Đơn hàng từ POS <span class="mut" id="dcount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
-    <div class="hbar"><input id="dq" placeholder="Tìm mã đơn, tên khách, SĐT, sale" aria-label="Tìm đơn"><div class="seg" id="dseg"><button data-f="all" class="on">Đang làm</button><button data-f="cho">Chờ bóc tách</button><button data-f="sx">Đang sản xuất</button><button data-f="tre">Trễ</button><button data-f="xong">Xong</button></div><button class="btn2" id="dReload">↻ Tải lại</button></div>
-    <p class="mut" style="margin:0 0 12px;font-size:13px"><span id="dWhere"></span> Đơn biển đã <b>xác nhận</b> trên POS tự vào “Chờ bóc tách”. Đỏ = quá 24h chưa bóc tách xong; vàng = đứng 1 bước quá 48h. Tự cập nhật mỗi phút.</p>
+    <div class="hbar"><input id="dq" placeholder="Tìm mã đơn, tên khách, SĐT, sale" aria-label="Tìm đơn"><div class="seg" id="dseg"><button data-f="all" class="on">Đang làm</button><button data-f="cho">Chờ bóc tách</button><button data-f="sx">Đang sản xuất</button><button data-f="xuong">Xưởng: chờ cắt / đang cắt</button><button data-f="bodo">Bỏ dở</button><button data-f="tre">Trễ</button><button data-f="xong">Xong</button></div><button class="btn2" id="dReload">↻ Tải lại</button></div>
+    <p class="mut" style="margin:0 0 12px;font-size:13px"><span id="dWhere"></span> Đơn biển đã <b>xác nhận</b> trên POS tự vào “Chờ bóc tách”. Đỏ = quá 24h chưa bóc tách xong; vàng = đứng 1 bước quá 48h. Bóc tách “Gửi sang máy xưởng” → đơn vào <b>Chờ xưởng tiếp nhận</b>; xưởng tích từng file đã cắt, quá 3 giờ không tích thêm thì báo <b>Bỏ dở</b>. Tự cập nhật mỗi phút.</p>
     <div class="dl" id="dlist"></div>
   </div>
 </section>
@@ -629,7 +635,7 @@ async function saveBlob(name, blob) {
   try { await downloads.save({ filename: name, data: blob }); $("#dlMsg").textContent = "Đã gửi file " + name; }
   catch (err) { $("#dlMsg").textContent = err && err.code === "declined" ? "Anh đã huỷ lưu file." : "Không lưu được: " + (err && (err.message || err.code)); }
 }
-$("#dl").onclick = () => { if (built) saveBlob(`${$("#ma").value.trim() || "DON"}_boc-tach.zip`, built.zip); };
+$("#dl").onclick = async () => { if (!built) return; const ten = `${curMa()}_boc-tach.zip`; await saveBlob(ten, built.zip); if (!window.showDirectoryPicker) await ghiCat(curMa(), built.files, ten); }; // trình duyệt không ghi thư mục: gói zip là bản gửi xưởng
 // danh sách file chia theo máy
 const MAY = { "01_LASER_MICA": "Máy laser · Mica", "02_CNC_ALU": "Máy CNC · Alu", "03_LASER_INOX": "Máy laser fiber · INOX", "04_IN_UV": "Máy in UV", "05_CAT_FOMEX": "Máy cắt · Fomex" };
 const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
@@ -808,7 +814,7 @@ async function onAllFiles(m) {
     $("#dlMsg").textContent = `Đã gửi ${files.length} file vào ${dirHandle.name}\\${folder}.`;
     const r = await DB.get(m.ma); if (r) { r.gui = t; await DB.put(r); }
     if (AU.connected()) { const k = fbKey(m.ma); if (cloud[k]) { cloud[k].gui = t; await AU.fbPatch("antam/boctach/orders/" + k, { gui: t }).catch(() => {}); }
-      await markByMa(m.ma, 4);
+      await ghiCat(m.ma, files, folder); if (donKeyOfMa(m.ma)) $("#dlMsg").textContent += " Đơn đã chuyển sang “Chờ xưởng tiếp nhận”.";
       await AU.fbPut("antam/boctach/exports/" + t.replace(/[:.]/g, "-"), { t, ma: m.ma, folder, files: files.length, by: wk ? wk.name : "" }).catch(() => {}); }
   } catch (e) { $("#dlMsg").textContent = "Không gửi được: " + (e.message || e); }
   sending = false; $("#send").disabled = false;
@@ -826,34 +832,66 @@ async function loadDon() {
   donBadge(); preRun(); donKho(); return true;
 }
 function donBadge() {
-  const ds = TD.dsDon(donOrders, donTd), cho = ds.filter((r) => r.b <= 2).length, tre = ds.filter((r) => r.tre).length, el = $("#donBadge");
-  el.hidden = !cho && !tre; el.textContent = tre ? `${cho} · ${tre} trễ` : cho; el.classList.toggle("red", !!tre);
+  const ds = TD.dsDon(donOrders, donTd), cho = ds.filter((r) => (laXuong() ? r.b === 4 : r.b <= 2)).length, tre = ds.filter((r) => r.bd || (!laXuong() && r.tre)).length, el = $("#donBadge");
+  el.hidden = !cho && !tre; el.textContent = tre ? `${cho} · ${tre} ${laXuong() ? "bỏ dở" : "trễ"}` : cho; el.classList.toggle("red", !!tre);
 }
 function renderDon() {
   if (!AU.connected()) { $("#dcount").textContent = ""; $("#dlist").innerHTML = `<div class="empty">Máy chưa kết nối nên chưa lấy được đơn từ app Quản lý. Bấm “Đổi thợ” → quản lý kết nối máy.</div>`; return; }
   if (!donLoaded) { $("#dlist").innerHTML = `<div class="empty">Đang tải đơn…</div>`; return; }
   const all = TD.dsDon(donOrders, donTd), q = $("#dq").value.trim().toLowerCase();
-  const fl = { all: (r) => r.b < 6, cho: (r) => r.b <= 2, sx: (r) => r.b >= 3 && r.b < 6, tre: (r) => !!r.tre, xong: (r) => r.b === 6 }[donF];
+  const fl = { all: (r) => r.b < 6, cho: (r) => r.b <= 2, sx: (r) => r.b >= 3 && r.b < 6, xuong: (r) => r.b === 4 || r.b === 5, bodo: (r) => !!r.bd, tre: (r) => !!r.tre, xong: (r) => r.b === 6 }[donF];
   const shown = all.filter((r) => fl(r) && (!q || [r.ma, r.o.customer, r.o.phone, r.o.sellerName, r.o.product].join(" ").toLowerCase().includes(q)));
-  $("#dcount").textContent = `· ${all.filter((r) => r.b <= 2).length} chờ bóc tách · ${all.filter((r) => r.b >= 3 && r.b < 6).length} đang sản xuất · ${all.filter((r) => r.tre).length} trễ`;
+  const nBd = all.filter((r) => r.bd).length;
+  $("#dcount").textContent = laXuong() ? `· ${all.filter((r) => r.b === 4).length} chờ tiếp nhận · ${all.filter((r) => r.b === 5).length} đang cắt · ${nBd} bỏ dở`
+    : `· ${all.filter((r) => r.b <= 2).length} chờ bóc tách · ${all.filter((r) => r.b >= 3 && r.b < 6).length} đang sản xuất · ${all.filter((r) => r.tre).length} trễ${nBd ? ` · ${nBd} bỏ dở` : ""}`;
   if (!shown.length) { $("#dlist").innerHTML = `<div class="empty">${all.length ? "Không có đơn nào khớp." : "Chưa có đơn biển nào đã xác nhận trên POS."}</div>`; return; }
   $("#dlist").innerHTML = shown.map((r) => {
     const o = r.o, sp = TD.BUOC.map((t, i) => { const n = i + 1, s = n === 1 ? { at: o.createdAt || o.date } : r.t["s" + n];
       return `<div class="${n < r.b || (n === 6 && r.b === 6) ? "ok" : n === r.b ? "cur" : ""}" data-n="${n}">${t}${s && n <= r.b ? `<small>${s.at ? esc(ngan(s.at)) : ""}${s.by ? "<br>" + esc(s.by) : ""}</small>` : ""}</div>`; }).join("");
-    const tre = r.tre === "bt" ? `<span class="tr">Trễ: tạo đơn ${gioTxt(r.gioTao)} chưa bóc tách xong</span>` : r.tre === "dung" ? `<span class="tr dung">Đứng ở “${TD.BUOC[r.b - 1]}” ${gioTxt(r.gioDung)}</span>` : "";
-    const nut = r.b <= 2 ? `<button class="btn" data-act="boc">${r.b === 2 ? "Tiếp tục bóc tách" : "Bóc tách đơn này"}</button>`
-      : r.b <= 4 ? `<button class="btn" data-act="s5">▶ Bắt đầu sản xuất</button>` : r.b === 5 ? `<button class="btn" data-act="s6">✓ Xong – đã KCS</button>` : "";
+    const tre = (r.bd ? `<span class="tr">⚠ Bỏ dở: còn ${r.bd.con} file chưa tích · ${gioTxt(r.bd.gio)} không tích thêm</span>` : "") + (r.tre === "bt" ? `<span class="tr">Trễ: tạo đơn ${gioTxt(r.gioTao)} chưa bóc tách xong</span>` : r.tre === "dung" ? `<span class="tr dung">Đứng ở “${TD.BUOC[r.b - 1]}” ${gioTxt(r.gioDung)}</span>` : "");
+    const nut = r.b <= 2 ? (lamBT() ? `<button class="btn" data-act="boc">${r.b === 2 ? "Tiếp tục bóc tách" : "Bóc tách đơn này"}</button>` : "")
+      : r.b === 3 ? (lamBT() ? `<button class="btn" data-act="s4">→ Chuyển chờ xưởng</button>` : "")
+      : r.b === 4 ? (lamSX() ? `<button class="btn" data-act="s5">▶ Tiếp nhận</button>` : `<small class="mut">Chờ xưởng tiếp nhận</small>`)
+      : r.b === 5 ? (lamSX() ? `<button class="btn" data-act="s6">✓ Xong – đã KCS</button>` : "") : "";
+    const luiOk = r.b > 1 && (laAdmin() || (r.b <= 4 ? lamBT() : lamSX()));
     const fi = r.t.file, pre = r.t.pre, mb = (n) => (n / 1048576).toFixed(1) + " MB";
     const fiHtml = upMsg[r.k] ? `<div class="fi">⏳ ${esc(upMsg[r.k])}</div>`
       : fi ? `<div class="fi">${pre && pre.thumb ? `<img src="${pre.thumb}" alt="Xem trước biển ${esc(r.ma)}">` : ""}<div>📎 <b>${esc(fi.name)}</b> · ${mb(fi.size)}${fi.gz ? ` (nén còn ${mb(fi.nen)})` : ""}<br><small>Gán bởi ${esc(fi.by || "?")} · ${esc(ngan(fi.at))}</small><br>${pre ? (pre.err ? (/fetch|tải được file|kho file/i.test(pre.err) ? `<span class="tr">Chưa tải được file từ kho (${esc(pre.err)}) – app sẽ tự thử lại</span>` : `<span class="tr">File lỗi: ${esc(pre.err)} – sale gửi lại file khác</span>`) : `<span class="tag ok">Đã phân tích sẵn</span> Khổ ${esc(pre.kho)} · ${pre.n} chi tiết`) : `<span class="tag">Chờ phân tích</span>`}</div></div>`
       : r.t.fileXoa ? `<small class="mut">File thiết kế đã tự xoá khỏi kho ngày ${esc(ngan(r.t.fileXoa))}.</small>` : r.b <= 2 ? `<small class="mut">Chưa có file thiết kế – sale bấm “📎 Gán file thiết kế”.</small>` : "";
     const items = Array.isArray(o.items) && o.items.length ? o.items.map((x) => `${x.name || x.product || ""}${x.qty > 1 ? " ×" + x.qty : ""}`).join(", ") : o.product || "";
-    return `<div class="dc b${r.b}${r.tre === "bt" ? " tre" : ""}" data-k="${esc(r.k)}">
+    return `<div class="dc b${r.b}${r.tre === "bt" ? " tre" : ""}${r.bd ? " bodo" : ""}" data-k="${esc(r.k)}">
       <div class="top"><b>#${esc(r.ma)}</b><span>${esc(o.customer || "Khách")}${o.phone ? " · " + esc(o.phone) : ""}</span>${tre}</div>
       <small class="mut">${esc(items)}${o.sellerName ? " · Sale: " + esc(o.sellerName) : ""} · Tạo ${esc(fmt(o.createdAt || o.date))}${o.statusName ? " · POS: " + esc(o.statusName) : ""}</small>
-      <div class="sp">${sp}</div>${fiHtml}
-      <div class="ac">${nut}${r.b <= 2 && !upMsg[r.k] ? `<button class="btn2" data-act="gan">${fi ? "Đổi file thiết kế" : "📎 Gán file thiết kế"}</button>` : ""}${r.b > 1 ? `<a href="#" data-act="lui">↺ Lùi về “${TD.BUOC[r.b - 2]}”</a>` : ""}</div></div>`;
+      <div class="sp">${sp}</div>${r.b <= 3 ? fiHtml : ""}${r.b >= 4 ? catHtml(r) : ""}
+      <div class="ac">${nut}${r.b <= 2 && !upMsg[r.k] && lamBT() ? `<button class="btn2" data-act="gan">${fi ? "Đổi file thiết kế" : "📎 Gán file thiết kế"}</button>` : ""}${luiOk ? `<a href="#" data-act="lui">↺ Lùi về “${TD.BUOC[r.b - 2]}”</a>` : ""}</div></div>`;
   }).join("");
+}
+// danh sách file cắt của đơn đã gửi xưởng: xưởng tích từng file đã cắt xong
+function catHtml(r) {
+  const c = TD.catOf(r.t), sua = lamSX() && r.b < 6;
+  if (!c.n) return `<small class="mut">${r.t.cat ? "Gói gửi xưởng không có file cắt." : "Chưa có danh sách file cắt (đơn gửi trước khi có mục tích file, hoặc chuyển tay)."}</small>`;
+  const nhom = {}; for (const f of c.files) (nhom[f.may] ||= []).push(f);
+  return `<div class="cat"><div class="cat-h"><b>File cắt ${c.xong}/${c.n}</b><div class="bar${c.xong === c.n ? " full" : ""}"><i style="width:${c.pct}%"></i></div><b>${c.pct}%</b>${r.t.cat.folder ? `<small>Thư mục: ${esc(r.t.cat.folder)}</small>` : ""}</div>` +
+    Object.entries(nhom).map(([may, fs]) => `<div class="cat-g"><span>${esc(MAY[may] || may)}</span>${fs.map((f) => `<label class="cf${f.ok ? " ok" : ""}"><input type="checkbox" data-cf="${esc(f.k)}"${f.ok ? " checked" : ""}${sua ? "" : " disabled"}><span>${esc(f.p.split("/").pop())}</span>${f.ok ? `<small>${esc(f.ok.by || "")} · ${esc(ngan(f.ok.at))}</small>` : ""}</label>`).join("")}</div>`).join("") + `</div>`;
+}
+$("#dlist").onchange = async (e) => {
+  const c = e.target.closest("[data-cf]"); if (!c || !lamSX()) return;
+  const k = c.closest(".dc").dataset.k, fk = c.dataset.cf, t = (donTd[k] ||= {}), wk = AU.worker();
+  c.disabled = true;
+  try {
+    if (c.checked) { const v = { at: new Date().toISOString(), by: wk ? wk.name : "" }; await AU.fbPatch(`antam/boctach/tiendo/${k}/catOk`, { [fk]: v }); t.catOk = { ...(t.catOk || {}), [fk]: v };
+      if (TD.buocOf(t) === 4) await markDon(k, 5, { ma: t.ma || k }); }
+    else { await AU.fbDel(`antam/boctach/tiendo/${k}/catOk/${encodeURIComponent(fk)}`); if (t.catOk) delete t.catOk[fk]; }
+  } catch (er) { tell("Chưa lưu được: " + er.message); }
+  const cc = TD.catOf(t); if (cc.n && cc.xong === cc.n && c.checked) tell(`Đơn #${t.ma || k}: đã cắt xong hết ${cc.n} file – kiểm (KCS) rồi bấm “Xong – đã KCS”.`);
+  donBadge(); renderDon();
+};
+// ghi danh sách file vừa gửi xưởng lên tiến độ đơn (gửi lại: thay danh sách, giữ các tích cũ trùng tên file)
+async function ghiCat(ma, files, folder) {
+  const k = donKeyOfMa(ma); if (!k || !AU.connected()) return;
+  const wk = AU.worker(), v = { folder, at: new Date().toISOString(), by: wk ? wk.name : "", files: TD.catTuFiles(files) };
+  try { await AU.fbPatch("antam/boctach/tiendo/" + k, { cat: v, ma }); donTd[k] = { ...(donTd[k] || {}), cat: v, ma }; } catch (e) { console.warn("ghi file cắt", e); }
+  await markByMa(ma, 4);
 }
 async function markDon(k, i, extra) {
   try { const v = await TD.danhDau(AU, k, i, extra); donTd[k] = { ...(donTd[k] || {}), ...extra, ["s" + i]: v }; donBadge(); return true; }
@@ -872,11 +910,15 @@ $("#dlist").onclick = async (e) => {
     donBadge(); return renderDon();
   }
   if (a === "gan") { ganK = k; ganInp.click(); return; }
-  if (a === "s5" || a === "s6") { b.disabled = true; await markDon(k, +a[1], { ma: r.ma }); renderDon(); }
+  if (a === "s6") {
+    const c = TD.catOf(r.t), con = c.files.filter((f) => !f.ok);
+    if (con.length && !confirm(`⚠ Đơn #${r.ma} còn ${con.length}/${c.n} file chưa tích đã cắt:\n${con.slice(0, 12).map((f) => "• " + f.p.split("/").pop()).join("\n")}${con.length > 12 ? "\n…" : ""}\n\nVẫn đánh dấu “Xong – đã KCS”?`)) return;
+  }
+  if (a === "s4" || a === "s5" || a === "s6") { b.disabled = true; await markDon(k, +a[1], { ma: r.ma }); donBadge(); renderDon(); }
 };
 // bắt đầu bóc tách 1 đơn: điền mã/khách, đoán loại, lấy file thiết kế sale đã gán (nếu có)
 async function bocDon(r) {
-  const k = r.k;
+  const k = r.k; if (!lamBT()) return tell("Tài khoản Xưởng không bóc tách đơn – báo Admin nếu cần đổi vai trò.");
   {
     curDon = { k, ma: r.ma }; $("#ma").value = r.ma; $("#kh").value = r.o.customer || "";
     const lo = TD.doanLoai(r.o, { tenFile: r.t.file && r.t.file.name, cay: donCay }); if (lo) setLoai(lo);
@@ -980,8 +1022,22 @@ setInterval(async () => { if (AU.connected() && (await loadDon()) && $("#v5").cl
 let nhanSu = [], toi = null, vaiTro = store.get("bt_vt", ""); // vai trò của người đang đăng nhập
 const tenVT = (k) => (QY.VAI_TRO.find((x) => x[0] === k) || [k, k])[1];
 const laAdmin = () => vaiTro === "admin";
+const laXuong = () => vaiTro === "xuong";
+const lamBT = () => !laXuong();                          // admin + bóc tách (người chưa phân quyền = bóc tách)
+const lamSX = () => vaiTro === "admin" || laXuong();     // tiếp nhận, tích file đã cắt, xong KCS
+const SEG_XUONG = ["xuong", "bodo", "xong"];
+function apVT() { // xưởng: chỉ thấy đơn chờ cắt / đang cắt; ẩn các bước bóc tách, lịch sử, cài đặt
+  const xu = laXuong();
+  $(".steps").hidden = xu; $("#openHist").hidden = xu; $("#openSet").hidden = xu;
+  for (const b of $("#dseg").children) b.hidden = xu ? !SEG_XUONG.includes(b.dataset.f) : false;
+  if (xu && !SEG_XUONG.includes(donF)) { donF = "xuong"; for (const b of $("#dseg").children) b.classList.toggle("on", b.dataset.f === donF); }
+  if (!xu && donF === "xuong" && !laAdmin()) { donF = "all"; for (const b of $("#dseg").children) b.classList.toggle("on", b.dataset.f === donF); }
+  if (xu && !$("#v5").classList.contains("on")) go(5);
+  donBadge(); if ($("#v5").classList.contains("on")) renderDon();
+}
 function veToi(who) {
   $("#whoPill").hidden = !who; $("#whoPill").textContent = who ? who.name + (vaiTro ? " · " + tenVT(vaiTro) : "") : "";
+  apVT();
 }
 async function taiQuyen(who) {
   try { nhanSu = await QY.tai(AU); } catch (e) { console.warn("nhân sự", e); return; }
@@ -1012,11 +1068,18 @@ $("#nsTb").onchange = async (ev) => {
 };
 
 AU.initGate({ title: "Bóc Tách Lớp Biển", onState: ({ connected, who }) => {
+  if (!who && vaiTro) { vaiTro = ""; store.set("bt_vt", ""); } // người sau đăng nhập không mang vai trò người trước
   veToi(who); $("#whoOut").hidden = !who;
   if (connected) { pullCloud(); taiKhoTam(); loadDon().then((ok) => ok && moDonTuLink()); }
   if (connected && who) taiQuyen(who);
 } });
-$("#whoOut").onclick = () => AU.logoutWorker();
+$("#whoOut").onclick = () => { // xưởng về mà còn đơn cắt dở chưa tích hết → nhắc
+  const wk = AU.worker(), ten = wk && wk.name;
+  const dang = lamSX() && ten ? TD.dsDon(donOrders, donTd).filter((r) => { if (r.b !== 5) return false; const c = TD.catOf(r.t);
+    return c.n && c.xong < c.n && ((r.t.s5 && r.t.s5.by === ten) || c.files.some((f) => f.ok && f.ok.by === ten)); }) : [];
+  if (dang.length && !confirm(`⚠ Còn ${dang.length} đơn đang cắt dở chưa tích hết file:\n${dang.map((r) => { const c = TD.catOf(r.t); return `• #${r.ma}: ${c.xong}/${c.n} file`; }).join("\n")}\n\nFile nào cắt xong thì tích trước khi về. Vẫn đăng xuất?`)) { go(5); donF = "xuong"; for (const b of $("#dseg").children) b.classList.toggle("on", b.dataset.f === donF); renderDon(); return; }
+  AU.logoutWorker();
+};
 
 // ---------- điều hướng ----------
 function go(n) { for (const [v, b] of [[4, "#openHist"], [5, "#openDon"]]) { $("#v" + v).classList.toggle("on", n === v); $(b).style.background = n === v ? "#fff" : ""; $(b).style.color = n === v ? "var(--g)" : ""; } for (const i of [1, 2, 3]) { $("#v" + i).classList.toggle("on", i === n); const b = $("#s" + i); b.classList.toggle("on", i === n); b.classList.toggle("done", n < 4 && i < n); } if (n === 2) draw(); window.scrollTo(0, 0); }
