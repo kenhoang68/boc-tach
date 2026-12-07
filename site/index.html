@@ -161,6 +161,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
       </div>
       <p class="note" id="note2"></p><div class="tbl"><table><thead><tr><th>#</th><th>Chi tiết</th><th>Nhóm</th><th>Vật liệu</th><th>Đệm·chân</th></tr></thead><tbody id="tb"></tbody></table></div>
       <div class="xkrow"><b>Xếp phôi laser</b><select class="xk" aria-label="Kiểu xếp phôi laser"><option value="cach">Cách nhau 1mm</option><option value="trung">Trùng cạnh – cắt chung, xoá cạnh thừa</option></select><small class="mut xkn"></small></div>
+      <div class="vrow netrow" id="bNetRow" hidden><button class="btn2 netbtn">✨ Làm nét ảnh</button><small class="mut netmsg"></small></div>
       <div class="act"><button class="btn2" id="reset">Về mặc định theo loại biển</button><button class="btn" id="go" style="flex:1">Xuất file →</button></div>
     </div>
   </div>
@@ -398,7 +399,8 @@ function onAnalysis(m) {
   if (m.qr) { $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`; renderQR(m); go(2); return; }
   if (m.vay) { $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`; renderVay(m); go(2); return; }
   const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = URL.createObjectURL(m.png);
-  $("#dims").textContent = `· ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm · ${els.length} chi tiết · đã bỏ ${m.nImg} ảnh hiệu ứng`;
+  $("#dims").textContent = `· ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm · ${els.length} chi tiết${m.nAnh ? ` · ${m.nAnh} ảnh in màu` : ""} · đã bỏ ${m.nImg} ảnh hiệu ứng`;
+  renderNet("#bNetRow", { nImg: m.nAnh });
   $("#plateSel").innerHTML = (m.plateIdx < 0 ? `<option value="-1" selected>Tự chọn · ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm</option>` : "") + m.plateCands.map((c, i) => `<option value="${i}"${i === m.plateIdx ? " selected" : ""}>${c.w.toFixed(0)} × ${c.h.toFixed(0)} mm</option>`).join("");
   $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`;
   renderBien(m);
@@ -465,7 +467,7 @@ function renderNet(id, m) { // nút làm nét ảnh: hiện khi file có ảnh
   const bt = row.querySelector(".netbtn"); bt.disabled = !!daNet; bt.textContent = daNet ? "✔ Đã làm nét ảnh" : "✨ Làm nét ảnh";
   row.querySelector(".netmsg").textContent = daNet ? netMsg(daNet) : `File có ${m.nImg} ảnh. Bấm để làm nét ảnh mờ trước khi ra file in (logo, hình vẽ, chibi…). Ảnh đã đủ nét, mã QR giữ nguyên.`;
 }
-for (const b of document.querySelectorAll(".netbtn")) b.onclick = () => { if (!A || !(A.vay || A.qr)) return; b.disabled = true; progTarget = 1; worker.postMessage({ type: "lamNet" }); };
+for (const b of document.querySelectorAll(".netbtn")) b.onclick = () => { if (!A) return; b.disabled = true; progTarget = 1; worker.postMessage({ type: "lamNet" }); };
 function onLamNet(m) {
   daNet = { lam: m.lam, bo: m.bo, loiAI: m.loiAI };
   if (m.bytes) { lastBytes = m.bytes; openBytes(); return; } // đọc lại file đã thay ảnh nét → xem trước, đường cắt, file in đều theo ảnh mới
@@ -509,7 +511,7 @@ function renderTable() {
   const mo = matOpts();
   $("#tb").innerHTML = els.map((e) => {
     const isOn = e.nhom === "noi" || e.nhom === "panel";
-    const kname = e.kind === "text" ? (e.isNumber ? "số nhà" : "chữ") : e.kind === "panel" ? "tấm nền phụ" : e.kind === "screw" ? "trang trí mockup" : e.multi ? "hình nhiều màu" : "hình";
+    const kname = e.kind === "text" ? (e.isNumber ? "số nhà" : "chữ") : e.kind === "panel" ? "tấm nền phụ" : e.kind === "screw" ? "trang trí mockup" : e.kind === "anh" ? "ảnh in màu" : e.multi ? "hình nhiều màu" : "hình";
     return `<tr data-id="${e.id}" class="${sel.has(e.id) ? "sel" : ""}${e.nhom === "bo" ? " off" : ""}">
       <td><span class="num">${e.id}</span></td>
       <td class="nm">${renaming === e.id ? `<input data-rn="${e.id}" value="${esc(e.name)}" aria-label="Tên chi tiết">` : `${esc(e.name)}<button class="rn" data-rn-btn="${e.id}" title="Đổi tên" aria-label="Đổi tên">✎</button>`}<small><span class="sw" style="background:${e.rgb}"></span>${kname} · ${Math.round(e.a)} mm²</small></td>

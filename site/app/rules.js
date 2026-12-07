@@ -180,6 +180,13 @@ export function buildElements(plate, shapes, runs, cap, S = DEFAULT_SET) {
   for (const [L, parts] of [...groups.entries()]) { const a = parts.reduce((t, p) => t + p.a, 0); if (a < 4) groups.delete(L); } // mảnh vụn (vân xước, nét lẻ) -> bỏ
   for (const [, parts] of [...groups.entries()].sort((a, b) => G.bounds(a[1][0].g)[1] - G.bounds(b[1][0].g)[1])) mk("art", `Hình ${++hi}`, parts);
   if (screws.length) mk("screw", "Ốc trang trí (bỏ)", screws);
+  // ảnh thật (chibi, logo dạng ảnh…) nằm trên biển: thành 1 chi tiết in UV; ảnh hiệu ứng mockup đã bị bỏ từ lúc đọc file
+  let ai = 0;
+  for (const x of (cap && cap.anhThat) || []) {
+    const b = G.bounds(x.g); if (!near(b)) continue;
+    const g = G.inter(x.g, plate), a = G.area(g); if (a < 4) continue;
+    mk("anh", `Ảnh ${++ai}`, [{ g, rgb: x.rgb, a, kind: "anh", anh: { idx: x.idx, box: [Math.max(x.box[0], PB[0] - 1), Math.max(x.box[1], PB[1] - 1), Math.min(x.box[2], PB[2] + 1), Math.min(x.box[3], PB[3] + 1)] } }]);
+  }
   // chữ là số nhà
   for (const e of els) e.isNumber = e.kind === "text" && /^\d{1,4}[A-Za-z]?(\/\d+)?$/.test(e.name.replace(/\s+/g, ""));
   // nằm trên tấm nền phụ nào
@@ -213,6 +220,7 @@ export function defaults(A, loai, kho, S = DEFAULT_SET) {
   for (const e of A.els) {
     e.nhom = "noi"; e.mat = ""; e.dem = "";
     if (e.kind === "screw") { e.nhom = "bo"; continue; }
+    if (e.kind === "anh") { e.nhom = "in"; continue; } // ảnh thật: in UV thẳng lên tấm (có lót trắng)
     if (loai === "re") {
       e.nhom = e.isNumber ? "noi" : "in";
       if (e.kind === "panel") e.nhom = "in";
@@ -384,7 +392,7 @@ function bocBien(A, loai, S, tag) {
     const ins = inUV.filter((e) => e.parent === t.id || (t.id === "nen" && !baseTargets.some((x) => x.id === e.parent)));
     const lineEls = (loai === "re" || isAlu(t.mat)) ? noi.filter((e) => e.parent === t.id && !(t.id === "nen" && e.nhom === "panel" && loai === "trung_alu")) : [];
     if (!ins.length && !lineEls.length) continue;
-    const items = ins.flatMap((e) => e.parts.map((p) => ({ g: p.g, rgb: p.rgb })));
+    const items = ins.flatMap((e) => e.parts.map((p) => ({ g: p.g, rgb: p.rgb, anh: p.anh })));
     const noiFoot = lineEls.length ? G.union(...lineEls.map((e) => e.gc)) : [];
     let vungIn = ins.length ? G.diff(G.inter(G.union(...ins.map((e) => e.gc)), t.piece), noiFoot) : [];
     const lines = lineEls.map((e) => ({ g: G.diff(e.gc, G.offset(e.gc, -S.netDinhVi, "miter")) }));
@@ -408,7 +416,7 @@ export function gopIn(ps, S) {
       if (x > 0 && x + w > KHO) { x = 0; y += hang + KHE; hang = 0; }
       const T = (g) => G.translate(g, x - b[0], y - b[1]);
       piece.push(T(p.piece));
-      for (const it of p.items) items.push({ ...it, g: T(it.g) });
+      for (const it of p.items) items.push({ ...it, g: T(it.g), anh: it.anh && { ...it.anh, ox: (it.anh.ox || 0) + x - b[0], oy: (it.anh.oy || 0) + y - b[1] } });
       vungIn.push(T(p.opts.vungIn || G.inter(G.union(...p.items.map((it) => it.g)), p.piece)));
       if (p.opts.vungTrang) vungTrang.push(T(p.opts.vungTrang));
       for (const l of p.opts.lines || []) lines.push({ ...l, g: T(l.g) });

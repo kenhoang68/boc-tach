@@ -1,6 +1,7 @@
 // Đọc file AI (PDF compatible) / PDF bằng MuPDF: lấy mọi hình vector, hình tô gradient (clip + shade),
 // chữ đổi thành nét (từ font nhúng), vị trí ảnh. Toạ độ ra: mm, gốc trên-trái trang.
 import * as G from "./geom.js";
+import { laAnhThat } from "./anh.js";
 const K = 25.4 / 72;
 
 function mul(m, x, y) { return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }
@@ -105,7 +106,7 @@ export function capture(mupdf, bytes) {
       fillShade(shade, ctm, alpha) { try { shade.constructor._finalizer.unregister(shade); } catch (e) {} // MuPDF.js không keep shade -> tránh giải phóng 2 lần
         for (let k = clipStack.length - 1; k >= 0; k--) { const c = clipStack[k]; if (c && c.rings.length) { shapes.push({ kind: "shade", rings: c.rings, eo: c.eo, rgb: null, alpha, shadeRef: { ctm }, page: pi }); break; } }
       },
-      fillImage(img, ctm) { const p = [mul(ctm, 0, 0), mul(ctm, 1, 0), mul(ctm, 0, 1), mul(ctm, 1, 1)]; const xs = p.map((q) => q[0] * K), ys = p.map((q) => q[1] * K); const bx = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; try { bx.px = [img.getWidth(), img.getHeight()]; } catch (e) {} images.push(bx); },
+      fillImage(img, ctm) { const p = [mul(ctm, 0, 0), mul(ctm, 1, 0), mul(ctm, 0, 1), mul(ctm, 1, 1)]; const xs = p.map((q) => q[0] * K), ys = p.map((q) => q[1] * K); const bx = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; try { bx.px = [img.getWidth(), img.getHeight()]; } catch (e) {} bx.that = laAnhThat(mupdf, img); images.push(bx); },
       fillText(text, ctm, cs, color, alpha) { nText++; svgDev.fillText(text, ctm, cs, color, alpha); },
     });
     page.run(dev, M); // toạ độ trang này: dời sang phải offX

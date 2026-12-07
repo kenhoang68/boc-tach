@@ -184,7 +184,7 @@ const laQR = (t, w, h) => Math.abs(w - h) <= 2 && t.pal.length <= 2 && t.pal.eve
 // images: cap.images (khung mm + số điểm ảnh) để tính dpi thật.
 // ai: { chay } (AI phóng ảnh) — không có thì chỉ làm được logo phẳng. onTick(tỉ lệ, chữ) báo tiến độ.
 // Trả { bytes, lam: [{w,h,S,dpi,cach}], bo: [{w,h,ly}] }
-export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000, ai = null, onTick = null } = {}) {
+export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000, ai = null, onTick = null, chiAnhThat = false } = {}) {
   const pdf = doc.asPDF ? doc.asPDF() : doc;
   if (!pdf || !pdf.findPage) throw new Error("File không phải PDF/AI, không làm nét được");
   const dpiOf = (w, h) => { let d = Infinity; for (const b of images) if (b.px && b.px[0] === w && b.px[1] === h) d = Math.min(d, (w / (b[2] - b[0])) * 25.4); return d; };
@@ -202,10 +202,12 @@ export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000
     }
   };
   for (let i = 0, n = pdf.countPages(); i < n; i++) { const pg = pdf.findPage(i); duyet(pg.getInheritable ? pg.getInheritable("Resources") : pg.get("Resources"), 0); }
+  const that = (w, h) => images.some((b) => b.that && b.px && b.px[0] === w && b.px[1] === h);
   const lam = [], bo = [], ds = [...viTri.values()];
   for (const [i, { ref, cho }] of ds.entries()) {
     const img = pdf.loadImage(ref); if (img.getImageMask()) continue;
     const w = img.getWidth(), h = img.getHeight(), dpi = dpiOf(w, h), S = Math.min(4, Math.floor(pxMax / Math.max(w, h)));
+    if (chiAnhThat && !that(w, h)) continue; // biển số: ảnh hiệu ứng mockup không in → không cần làm nét
     if (dpi >= dpiMax) { bo.push({ w, h, ly: "đã đủ nét" }); continue; }
     if (S < 2) { bo.push({ w, h, ly: "ảnh quá lớn" }); continue; }
     let pm = img.toPixmap();
@@ -213,6 +215,11 @@ export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000
     const n = pm.getNumberOfComponents(), st = pm.getStride(), src = pm.getPixels(), rgba = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * st + x * n, d = (y * w + x) * 4;
       rgba[d] = src[o]; rgba[d + 1] = src[o + 1]; rgba[d + 2] = src[o + 2]; rgba[d + 3] = n === 4 ? src[o + 3] : 255; }
+    try { // mặt nạ trong suốt (SMask) cùng cỡ: chỉ xét phần nhìn thấy khi nhận logo
+      const mk = img.getMask();
+      if (mk && mk.getWidth() === w && mk.getHeight() === h) { const mp = mk.toPixmap(), mn = mp.getNumberOfComponents(), ms = mp.getStride(), mx = mp.getPixels();
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgba[(y * w + x) * 4 + 3] = mx[y * ms + x * mn]; }
+    } catch (e) {}
     const t = laLogo(rgba, w, h);
     if (t.ok && laQR(t, w, h)) { bo.push({ w, h, ly: "mã QR giữ nguyên" }); continue; }
     let r, cach;

@@ -12,6 +12,7 @@ import * as O from "./out.js";
 import { xep, xepCat } from "./xep.js";
 import { lamNetPdf } from "./lamnet.js";
 import { moAI } from "./ai.js";
+import { timAnhThat, veAnh } from "./anh.js";
 
 G.setClipper(self.ClipperLib);
 let cap = null, A = null, store = null, lastFiles = null, lastMa = "";
@@ -34,8 +35,16 @@ async function renderPreview() { // ảnh biển (mọi chi tiết đúng màu) 
   const cv = new OffscreenCanvas(W, H), c = cv.getContext("2d");
   const path = (g) => { const p = new Path2D(); for (const r of g) { r.forEach((q, i) => { const x = (q.X / G.SC - PB[0] + 4) * s, y = (q.Y / G.SC - PB[1] + 4) * s; i ? p.lineTo(x, y) : p.moveTo(x, y); }); p.closePath(); } return p; };
   c.fillStyle = A.plateRgb || "#c9cbd0"; c.fill(path(A.plate), "evenodd");
-  for (const e of A.els) for (const p of e.parts) { c.fillStyle = R.toHex(p.rgb); c.fill(path(p.g), "evenodd"); }
+  for (const e of A.els) for (const p of e.parts) { if (p.anh) await veAnhLen(c, p.anh, PB[0] - 4, PB[1] - 4, s, 0, path(A.plate)); else { c.fillStyle = R.toHex(p.rgb); c.fill(path(p.g), "evenodd"); } }
   return await cv.convertToBlob({ type: "image/png" });
+}
+// vẽ ảnh thật lên canvas (đúng vị trí, nền trong suốt), cắt theo khung biển
+async function veAnhLen(c, a, ox, oy, s, pad, khung) {
+  const r = veAnh(mupdf, cap, a.idx, a.box, s), im = new ImageData(r.W, r.H);
+  for (let y = 0; y < r.H; y++) for (let x = 0; x < r.W; x++) { const o = y * r.st + x * 4, d = (y * r.W + x) * 4, al = r.px[o + 3];
+    if (al) { im.data[d] = (r.px[o] * 255) / al; im.data[d + 1] = (r.px[o + 1] * 255) / al; im.data[d + 2] = (r.px[o + 2] * 255) / al; im.data[d + 3] = al; } }
+  const bmp = await createImageBitmap(im);
+  c.save(); if (khung) c.clip(khung, "evenodd"); c.drawImage(bmp, (a.box[0] - ox) * s + pad, (a.box[1] - oy) * s + pad); c.restore();
 }
 // gán nhóm / vật liệu / đệm / tên người dùng đã chỉnh trên giao diện
 function applyAssign(assign) {
@@ -80,7 +89,7 @@ async function sendAnalysis() {
   const png = await renderPreview();
   if (bien[cur]) { bien[cur].A = A; bien[cur].plateIdx = store.plateIdx; }
   const bienV = bien.map((b) => ({ w: b.A.PB[2] - b.A.PB[0], h: b.A.PB[3] - b.A.PB[1], n: b.A.els.length, qty: b.qty, on: b.on }));
-  post("analysis", { bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.length, nText: cap.glyphs.length });
+  post("analysis", { bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
 }
 
 self.onmessage = async (ev) => {
@@ -108,7 +117,7 @@ self.onmessage = async (ev) => {
       prog("Đang mở AI làm nét ảnh (lần đầu tải khoảng 30MB)…", 0.05);
       let ai = null, loiAI = "";
       try { ai = await moAI(); } catch (e) { loiAI = String(e.message || e); }
-      const r = await lamNetPdf(mupdf, cap.doc, cap.images, { ai, onTick: async (p, msg) => { prog(msg, 0.1 + 0.85 * p); await new Promise((z) => setTimeout(z, 0)); } });
+      const r = await lamNetPdf(mupdf, cap.doc, cap.images, { chiAnhThat: !vay && !qr, ai, onTick: async (p, msg) => { prog(msg, 0.1 + 0.85 * p); await new Promise((z) => setTimeout(z, 0)); } });
       const buf = r.bytes ? r.bytes.buffer : null;
       post("lamNet", { bytes: buf, lam: r.lam, bo: r.bo, ep: ai ? ai.ep : "", loiAI }, buf ? [buf] : []);
     } else if (m.type === "vayOpt") { // đổi viền / màu / nền: chỉ tính lại đường cắt (đổi cách bỏ nền thì tách lại)
@@ -119,6 +128,7 @@ self.onmessage = async (ev) => {
       prog("Đang đọc file thiết kế…", 0.05);
       cap = capture(mupdf, new Uint8Array(m.bytes)); vay = null; qr = null;
       prog("Đang tách chi tiết…", 0.3);
+      cap.anhThat = timAnhThat(mupdf, cap); // ảnh thật cần in (khác ảnh hiệu ứng mockup)
       const sampler = (box) => sampleShadeColors(mupdf, cap.page, cap.shapes, box, cap.pages);
       // giữ lại dữ liệu để đổi viền biển / gộp chi tiết
       const res = R.analyzeFull(cap, m.S, sampler);
@@ -196,6 +206,8 @@ self.onmessage = async (ev) => {
       if (!lam.length) throw new Error("Chưa chọn biển nào để làm");
       for (const b of lam) b.A.nenMat = m.nenMat;
       const nhieu = lam.length > 1;
+      prog("Đang vẽ ảnh in 300dpi…", 0.03);
+      for (const b of lam) for (const e of b.A.els) if (e.nhom !== "bo") for (const p of e.parts) if (p.anh && !p.anh.ras) p.anh.ras = veAnh(mupdf, cap, p.anh.idx, p.anh.box, 300 / 25.4);
       const out = await R.buildNhieu(lam.map((b) => ({ A: b.A, qty: b.qty })), m.loai, m.kho, m.S, m.ma, async (msg, p) => { prog(msg, 0.05 + 0.8 * p); await new Promise((r) => setTimeout(r, 0)); });
       prog("Đang vẽ ảnh mô phỏng…", 0.88);
       const sheetPngs = [];
@@ -256,11 +268,13 @@ async function renderThanhPham(loai, S, A) {
     const noi = e.nhom === "noi" || e.nhom === "panel";
     if (noi) { c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 6; c.shadowOffsetX = 3; c.shadowOffsetY = 4; }
     if (noi && !/in UV/.test(e.mat)) { c.fillStyle = COL(e.mat); c.fill(path(e.g), "evenodd"); }
-    else for (const p of e.parts) { c.fillStyle = R.toHex(p.rgb); c.fill(path(p.g), "evenodd"); }
+    else for (const p of e.parts) { if (p.anh) anhs.push(p.anh); else { c.fillStyle = R.toHex(p.rgb); c.fill(path(p.g), "evenodd"); } }
     if (noi) c.restore();
   };
+  const anhs = [];
   const used = A.els.filter((e) => e.nhom !== "bo");
   for (const e of used.filter((e) => e.nhom === "in")) drawEl(e);
+  for (const a of anhs.splice(0)) await veAnhLen(c, a, PB[0], PB[1], s, pad, path(A.plate));
   for (const e of used.filter((e) => e.nhom === "panel")) drawEl(e);
   for (const e of used.filter((e) => e.nhom === "noi")) drawEl(e);
   const LO = loai === "re" ? S.loRe : S.loTrung, d = S.loCachMep;

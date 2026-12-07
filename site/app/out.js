@@ -117,7 +117,16 @@ export function printTif(piece, items, { vungIn = null, vungTrang = null, lines 
   const has = new Uint8Array(W * H);
   for (const it of items) {
     const r = rasterBox(it.g, b[0], b[1], res, W, H); if (!r) continue;
-    const c = it.rgb.map((v) => Math.round(v * 255));
+    const c = it.rgb.map((v) => Math.round(v * 255)), ra = it.anh && it.anh.ras;
+    if (ra) { // ảnh thật: lấy từng điểm ảnh đã vẽ sẵn (RGBA nhân alpha), đặt lên nền trắng
+      const ox = ra.box[0] + (it.anh.ox || 0), oy = ra.box[1] + (it.anh.oy || 0);
+      for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { if (!r.m[y * r.w + x]) continue;
+        const p = (r.y0 + y) * W + r.x0 + x, sx = Math.floor((b[0] + (r.x0 + x + 0.5) * res - ox) * ra.res), sy = Math.floor((b[1] + (r.y0 + y + 0.5) * res - oy) * ra.res);
+        if (sx < 0 || sy < 0 || sx >= ra.W || sy >= ra.H) continue;
+        const o = sy * ra.st + sx * 4, a = ra.px[o + 3]; if (a < 8) continue;
+        rgb[p * 3] = Math.min(255, ra.px[o] + 255 - a); rgb[p * 3 + 1] = Math.min(255, ra.px[o + 1] + 255 - a); rgb[p * 3 + 2] = Math.min(255, ra.px[o + 2] + 255 - a); has[p] = 1; }
+      continue;
+    }
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (r.m[y * r.w + x]) { const p = (r.y0 + y) * W + r.x0 + x; rgb[p * 3] = c[0]; rgb[p * 3 + 1] = c[1]; rgb[p * 3 + 2] = c[2]; has[p] = 1; }
   }
   const inMask = vungIn ? G.rasterize(vungIn, b[0], b[1], res, W, H) : has;
