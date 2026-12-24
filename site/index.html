@@ -119,6 +119,7 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px}
 .khois table{table-layout:fixed}.khois col.a{width:44px}.khois col.c{width:104px}.khois col.d{width:37%}.khois col.e{width:88px}.khois td{padding:7px 6px}.khois td:first-child{padding-left:10px}
 .khois tr:last-child>td{border-bottom:0}.khois .nm{max-width:none}
 .lopn{display:block;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;background:var(--soft)}
+.ocbt{min-height:0;padding:4px 9px;font-size:12px;color:var(--ink);margin-top:3px}
 .tusinh{color:var(--ck);font-size:11px}
 .nhomc{padding:6px 12px;font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--c3);background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.nhomc.uv{color:var(--c1)}.nhomc.bo{color:var(--mut)}
 .them{display:block;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:8px 12px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.them:hover{color:var(--ink)}
@@ -416,7 +417,7 @@ let loai = store.get("bt_loai", "trung_inox");
 let renaming = null;
 let ranhList = store.get("bt_ranh", R ? R.DEFAULT_RANH : []);
 let ranhChon = store.get("bt_ranhChon", -2); // -2 = bộ ốp nguồn · -1 = không khoét · ≥ 0 = rãnh theo mẫu DXF riêng
-if (!store.get("bt_nguonV1", false)) { ranhChon = -2; store.set("bt_nguonV1", true); store.set("bt_ranhChon", ranhChon); } // 24/12/2026: đế LED chuyển sang bộ ốp nguồn (không cắt chữ U nữa)
+if (!store.get("bt_nguonV1", false)) { ranhChon = -2; store.set("bt_nguonV1", true); store.set("bt_ranhChon", ranhChon); } // 24/12/2026: đế LED chuyển sang bộ ốp nguồn (rãnh chữ U + khe luồn dây theo từng bộ)
 let matLop = {}, ngSt = [], ngGui = [], netDang = null; // vật liệu lớp tự sinh · bộ nguồn thợ chọn từng biển · bản đã chốt gửi đi xuất · chi tiết đang làm nét
 let toKhoi = 0, dongKhoi = new Set(), moNhom = new Set(); // khối đang tô sáng · khối đang thu gọn · nhóm con đang mở hết
 let A = null, els = [], sel = new Set(), img = null, view = { s: 1, ox: 0, oy: 0 }, fileName = "", built = null;
@@ -582,7 +583,7 @@ function fillMatOptions() {
   khoanLbl();
   $("#ranhBox").hidden = loai !== "led";
   if (ranhChon >= ranhList.length) ranhChon = -2;
-  $("#ranhSel").innerHTML = `<option value="-2"${ranhChon === -2 ? " selected" : ""}>Khe luồn dây theo bộ ốp nguồn</option>` + ranhList.map((r, i) => `<option value="${i}"${i === ranhChon ? " selected" : ""}>${esc(r.ten)} · ${r.w}×${r.h}mm</option>`).join("") + `<option value="-1"${ranhChon === -1 ? " selected" : ""}>Không khoét rãnh</option>`;
+  $("#ranhSel").innerHTML = `<option value="-2"${ranhChon === -2 ? " selected" : ""}>Rãnh U + khe dây theo bộ ốp nguồn</option>` + ranhList.map((r, i) => `<option value="${i}"${i === ranhChon ? " selected" : ""}>${esc(r.ten)} · ${r.w}×${r.h}mm</option>`).join("") + `<option value="-1"${ranhChon === -1 ? " selected" : ""}>Không khoét rãnh</option>`;
 }
 // ô "Lỗ vít": có chi tiết gán "Lỗ khoan" thì khoan đúng các vị trí đó, không thì 4 lỗ góc
 function khoanLbl() {
@@ -637,8 +638,10 @@ function hangLop([, kh, ten, mt, lop, k]) {
 // biển viền uốn lượn: lỗ góc tự động có thể rơi ra ngoài / cắn mép đế → báo thợ đánh dấu đúng vị trí ốc
 function canhLo() {
   if (!A.plateRings) return ""; const hong = R.loKhoan(els, A.PB, loai, S).filter((l) => { for (let i = 0; i < 16; i++) { const t = (i * Math.PI) / 8, q = l.d / 2 + 1; if (!inside(A.plateRings, l.x + q * Math.cos(t), l.y + q * Math.sin(t))) return true; } return false; }).length;
-  return hong ? `<div class="canhvl">⚠ ${hong} lỗ vít nằm ngoài hoặc cắn mép đế – chọn các con ốc trong thiết kế rồi đổi Lớp thành “Lỗ khoan”</div>` : "";
+  const oc = ocVit();
+  return hong ? `<div class="canhvl">⚠ ${hong} lỗ vít nằm ngoài hoặc cắn mép đế – ${oc.length ? `<button class="btn2 ocbt" data-oc="1">Khoan theo ${oc.length} con ốc trong thiết kế</button>` : "chọn các con ốc trong thiết kế rồi đổi Lớp thành “Lỗ khoan”"}</div>` : "";
 }
+const ocVit = () => els.filter((e) => /^Ốc vít \d+$/.test(e.name) && e.nhom !== "lo");
 function hangCT(e, mo) {
   const isOn = e.nhom === "noi" || e.nhom === "panel";
   const kname = e.kind === "text" ? (e.isNumber ? "số nhà" : "chữ") : e.kind === "panel" ? "tấm nền phụ" : e.kind === "screw" ? "trang trí mockup" : e.kind === "anh" ? "ảnh in màu" : e.multi ? "hình nhiều màu" : "hình";
@@ -684,6 +687,7 @@ function bamKhoi(t) { // các nút trong khối; trả true nếu đã xử lý
   const b = t.closest("button"); if (!b) return false; const d = b.dataset;
   if (d.to) { toKhoi = toKhoi === +d.to ? 0 : +d.to; renderAll(); return true; }
   if (d.gon) { const k = +d.gon; dongKhoi.has(k) ? dongKhoi.delete(k) : dongKhoi.add(k); renderTable(); return true; }
+  if (d.oc) { for (const e of ocVit()) e.nhom = "lo"; renderAll(); return true; }
   if (d.mo) { moNhom.has(d.mo) ? moNhom.delete(d.mo) : moNhom.add(d.mo); renderTable(); return true; }
   if (d.net) { netDang = { id: +d.net, msg: "" }; note2(); renderTable(); worker.postMessage({ type: "netEl", id: +d.net, assign: assignAll() }); return true; }
   if (d.bo) { ranhChon = -2; store.set("bt_ranhChon", ranhChon); ngSt[A.cur || 0] = { bo: d.bo }; fillMatOptions(); renderAll(); return true; }
@@ -719,20 +723,20 @@ function oNguon() {
     <div class="hinh">${hinhNguon(c)}<div>
       <p><b>Tấm ốp mặt trên</b> · mica trắng sữa 2mm · ${so1(c.op.w)}×${so1(c.op.h)} · 2 lỗ Ø2<small>Đường uốn nét đứt layer UON · mép uốn ${so1(c.cao)} = chiều cao thanh</small></p>
       <p><b>Thanh ngang ${c.thanh[0].dai}×${so1(c.cao)} ×1 · thanh dọc ${so1(c.cao)}×${c.thanh[1].dai} ×2</b> · mica trắng sữa 5mm</p>
-      <p><b>Khe luồn dây ${c.khe[2]}×${c.khe[3]}</b> · cắt thủng trên đế</p>
+      <p><b>Rãnh chữ U ${c.U[0]}×${c.U[1]} rộng 5 + khe luồn dây ${c.khe[2]}×${c.khe[3]}</b> · cắt thủng trên đế</p>
       <p>Chiều cao thanh <input type="number" data-ngcao="1" min="10" max="100" step="1" value="${c.cao}" aria-label="Chiều cao thanh ốp (mm)"> mm</p></div></div></div>`;
 }
 // hình nhỏ các chi tiết sẽ cắt, đúng tỉ lệ (riêng miếng đế chỉ minh hoạ)
 function hinhNguon(c) {
-  const { op, thanh, cao, khe } = c, g = 0.09 * op.h, f = 0.062 * op.h, x1 = op.w + g * 1.6, d = thanh[1].dai, wB = Math.max(thanh[0].dai, 2 * cao + g / 2), x2 = x1 + wB + g, wD = khe[2] * 1.7, W = x2 + wD, H = Math.max(op.h, cao + g / 2 + d), nt = `fill="none" vector-effect="non-scaling-stroke"`;
-  const o = (x, y, w, h, m = "currentColor") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" stroke="${m}" ${nt}/>`, cam = "#e08a2a", xanh = "#5b93d6", yD = H * 0.35;
-  return `<svg viewBox="-2 ${-f * 1.5} ${W + 4} ${H + f * 1.5 + 3}" role="img" aria-label="Tấm ốp, 3 thanh ốp và khe luồn dây">${o(0, 0, op.w, op.h)}<path d="M0 ${cao}H${op.w}" stroke="${cam}" stroke-dasharray="5 4" ${nt}/><text x="0" y="${-f * 0.45}" font-size="${f}" fill="${cam}">uốn ${so1(cao)}</text>${op.lo.map(([x, y]) => `<circle cx="${x - op.x0}" cy="${y - op.y0}" r="${Math.max(1, op.h / 110)}" stroke="currentColor" ${nt}/>`).join("")}${o(x1, 0, thanh[0].dai, cao)}${o(x1, cao + g / 2, cao, d)}${o(x1 + cao + g / 2, cao + g / 2, cao, d)}${o(x2, yD, wD, wD * 0.65, xanh)}${o(x2 + (wD - khe[2]) / 2, yD + wD * 0.14, khe[2], khe[3], xanh)}<text x="${x2}" y="${yD + wD * 0.65 + f * 1.3}" font-size="${f}" fill="${xanh}">khe ${khe[2]}×${khe[3]} đế</text></svg>`;
+  const { op, thanh, cao, khe } = c, g = 0.09 * op.h, f = 0.062 * op.h, x1 = op.w + g * 1.6, d = thanh[1].dai, wB = Math.max(thanh[0].dai, 2 * cao + g / 2), x2 = x1 + wB + g, le = 0.07 * op.h, wD = c.U[0] + 2 * le, hD = c.U[1] + 2 * le, W = x2 + wD, H = Math.max(op.h, cao + g / 2 + d, hD + f * 1.5), nt = `fill="none" vector-effect="non-scaling-stroke"`;
+  const o = (x, y, w, h, m = "currentColor") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" stroke="${m}" ${nt}/>`, cam = "#e08a2a", xanh = "#5b93d6", yD = Math.max(0, (H - hD - f * 1.5) / 2);
+  return `<svg viewBox="-2 ${-f * 1.5} ${W + 4} ${H + f * 1.5 + 3}" role="img" aria-label="Tấm ốp, 3 thanh ốp và khe luồn dây">${o(0, 0, op.w, op.h)}<path d="M0 ${cao}H${op.w}" stroke="${cam}" stroke-dasharray="5 4" ${nt}/><text x="0" y="${-f * 0.45}" font-size="${f}" fill="${cam}">uốn ${so1(cao)}</text>${op.lo.map(([x, y]) => `<circle cx="${x - op.x0}" cy="${y - op.y0}" r="${Math.max(1, op.h / 110)}" stroke="currentColor" ${nt}/>`).join("")}${o(x1, 0, thanh[0].dai, cao)}${o(x1, cao + g / 2, cao, d)}${o(x1 + cao + g / 2, cao + g / 2, cao, d)}${o(x2, yD, wD, hD, xanh)}<path d="M${c.u.map(([a, b]) => `${x2 + le + a} ${yD + le + b}`).join("L")}Z" stroke="${xanh}" ${nt}/>${o(x2 + le + khe[0], yD + le + khe[1], khe[2], khe[3], xanh)}<text x="${x2}" y="${yD + hD + f * 1.2}" font-size="${f}" fill="${xanh}">rãnh U + khe</text></svg>`;
 }
 function veKhungNguon(P, s) { // khung nét đứt màu vàng, kéo để dời
   const x = ngKeo && ngKeo.di ? ngKeo.x : ng.x, y = ngKeo && ngKeo.di ? ngKeo.y : ng.y, f = N.khung(ng.k, x, y), loi = !N.xet(ngM, ng.k, x, y).ok, e = N.BO[ng.k].khe;
   const [a, b] = P(f[0], f[1]), w = (f[2] - f[0]) * s, h = (f[3] - f[1]) * s, mau = loi ? "#ff5a4d" : "#ffc93c";
   cx.save(); cx.fillStyle = loi ? "rgba(255,90,77,.2)" : "rgba(255,201,60,.2)"; cx.fillRect(a, b, w, h); cx.strokeStyle = mau; cx.lineWidth = 2; cx.setLineDash([7, 5]); cx.strokeRect(a, b, w, h); cx.setLineDash([]);
-  const [ka, kb2] = P(x + e[0], y + e[1]); cx.fillStyle = "rgba(20,14,4,.75)"; cx.fillRect(ka, kb2, e[2] * s, e[3] * s); cx.lineWidth = 1.2; cx.strokeRect(ka, kb2, e[2] * s, e[3] * s);
+  const [ka, kb2] = P(x + e[0], y + e[1]); cx.fillStyle = "rgba(20,14,4,.75)"; cx.lineWidth = 1.2; cx.beginPath(); N.hinhU(ng.k, x, y).forEach(([p, q], i) => { const [m, n] = P(p, q); i ? cx.lineTo(m, n) : cx.moveTo(m, n); }); cx.closePath(); cx.fill(); cx.stroke(); cx.fillRect(ka, kb2, e[2] * s, e[3] * s); cx.lineWidth = 1.2; cx.strokeRect(ka, kb2, e[2] * s, e[3] * s);
   const t1 = `⚡ NGUỒN ${N.BO[ng.k].ten}`, t2 = loi ? "không vừa · dời lại" : "hộp ốp · kéo để dời"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.font = "700 12px Be Vietnam Pro,system-ui";
   const tw = Math.max(cx.measureText(t1).width, cx.measureText(t2).width) + 16, mx = a + w / 2, my = b + h / 2; cx.fillStyle = "rgba(24,17,5,.88)"; cx.beginPath(); cx.roundRect(mx - tw / 2, my - 20, tw, 40, 7); cx.fill();
   cx.fillStyle = mau; cx.fillText(t1, mx, my - 8); cx.fillText(t2, mx, my + 9); cx.restore();

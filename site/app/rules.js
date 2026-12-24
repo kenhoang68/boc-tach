@@ -3,6 +3,7 @@ import * as G from "./geom.js";
 import { xep, xepCat } from "./xep.js";
 import * as O from "./out.js";
 import * as N from "./nguon.js";
+import { tenHinh } from "./nhansi.js";
 
 export const DEFAULT_KHO = [
   { ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" },
@@ -113,8 +114,10 @@ export function analyzeFull(cap, S = DEFAULT_SET, sampler = null) {
       (Math.abs(gl.dir[1]) < 1e-3 ? Math.abs(gl.base[1] - cur.base[1]) < cur.size * 0.3 && gl.base[0] - cur.lastX < cur.size * 1.5 && gl.base[0] >= cur.lastX - cur.size * 0.2 : true);
     if (!same) { cur = { size: gl.size, dir: gl.dir, base: gl.base, lastX: gl.base[0], text: "", glyphs: [], rgb: gl.rgb }; runs.push(cur); }
     cur.text += gl.ch; cur.lastX = gl.base[0];
-    if (g.length) cur.glyphs.push({ g, rgb: gl.rgb, ch: gl.ch });
+    if (g.length) cur.glyphs.push({ g, rgb: gl.rgb, ch: gl.ch }); (cur.gls ||= []).push(gl);
   }
+  // font hỏng: chỉ tin khi cả cụm đều đọc ra số; còn 1 chữ lạ thì coi như chưa đọc được
+  for (const r of runs) if (r.gls.some((g) => g.doan && g.ch === "\uFFFD")) r.text = r.gls.map((g) => (g.doan ? "\uFFFD" : g.ch)).join("");
   for (const r of runs) { r.g = G.union(...r.glyphs.map((x) => x.g)); r.b = G.bounds(r.g); }
   const dimRuns = runs.filter((r) => /\d+([.,]\d+)?\s*(cm|mm)\s*$/i.test(r.text.trim()));
   const inside = (b, B) => b[0] >= B[0] - 0.5 && b[1] >= B[1] - 0.5 && b[2] <= B[2] + 0.5 && b[3] <= B[3] + 0.5;
@@ -231,7 +234,8 @@ export function buildElements(plate, shapes, runs, cap, S = DEFAULT_SET) {
     els.push({ id: els.length + 1, kind, name, g, a, b: G.bounds(g), parts, rgb: dom, multi, metal: parts.some((p) => p.kind === "shade") ? metalOf(dom) : null });
   };
   panels.forEach((p, i) => mk("panel", `Tấm nền phụ ${i + 1}`, [p]));
-  for (const r of runs) { if (!near(r.b)) continue; mk("text", r.text.trim() || "Chữ", r.glyphs.map((x) => ({ g: x.g, rgb: x.rgb, a: G.area(x.g), kind: "fill", ch: x.ch }))); }
+  let chuLa = 0; // chữ không đọc được tên
+  for (const r of runs) { if (!near(r.b)) continue; mk("text", r.text.replace(/\uFFFD+/g, "").trim() ? r.text.replace(/\uFFFD/g, "?").trim() : `Chữ ${++chuLa}`, r.glyphs.map((x) => ({ g: x.g, rgb: x.rgb, a: G.area(x.g), kind: "fill", ch: x.ch }))); }
   let hi = 0;
   for (const [L, parts] of [...groups.entries()]) { const a = parts.reduce((t, p) => t + p.a, 0); if (a < 4) groups.delete(L); } // mảnh vụn (vân xước, nét lẻ) -> bỏ
   for (const [, parts] of [...groups.entries()].sort((a, b) => G.bounds(a[1][0].g)[1] - G.bounds(b[1][0].g)[1])) mk("art", `Hình ${++hi}`, parts);
@@ -243,6 +247,9 @@ export function buildElements(plate, shapes, runs, cap, S = DEFAULT_SET) {
     const g = G.inter(x.g, plate), a = G.area(g); if (a < 4) continue;
     mk("anh", `Ảnh ${++ai}`, [{ g, rgb: x.rgb, a, kind: "anh", anh: { idx: x.idx, box: [Math.max(x.box[0], PB[0] - 1), Math.max(x.box[1], PB[1] - 1), Math.min(x.box[2], PB[2] + 1), Math.min(x.box[3], PB[3] + 1)] } }]);
   }
+  // hình quen thuộc: gọi đúng tên cho thợ dễ tìm (Tim 1, Ốc tròn 2…)
+  { const dem = {}; for (const e of els) if (e.kind === "art" && !e.multi) { const kim = e.parts.reduce((s, p) => s + (p.kind === "shade" ? p.a : 0), 0) > 0.6 * e.a, w = e.b[2] - e.b[0], h = e.b[3] - e.b[1], day = e.a / (w * h);
+    const t = kim && w > 4 && w < 16 && w / h > 0.8 && w / h < 1.25 && day > 0.7 && day < 0.83 ? "Ốc vít" : tenHinh(e.g); if (t) e.name = `${t} ${(dem[t] = (dem[t] || 0) + 1)}`; } }
   // chữ là số nhà
   for (const e of els) e.isNumber = e.kind === "text" && /^\d{1,4}[A-Za-z]?(\/\d+)?$/.test(e.name.replace(/\s+/g, ""));
   // nằm trên tấm nền phụ nào
@@ -414,6 +421,7 @@ export function moTaNguon(n, PB) { // các dòng ghi trong phiếu sản xuất
   const c = N.chiTiet(n.k, n.cao), [tx, ty] = N.tamKhe(n.k, n.x, n.y);
   return [`Bộ ốp nguồn LED ${N.BO[n.k].ten}: tấm ốp ${so1(c.op.w)}×${so1(c.op.h)}mm (${N.MAT_OP}, 2 lỗ Ø2) · thanh ngang ${c.thanh[0].dai}×${so1(c.cao)} ×1 + thanh dọc ${c.thanh[1].dai}×${so1(c.cao)} ×2 (${N.MAT_THANH})`,
     `Vị trí nguồn: tâm khe luồn dây ${c.khe[2]}×${c.khe[3]} cách mép trái đế ${so1(tx - PB[0])}mm, cách mép trên đế ${so1(ty - PB[1])}mm (nhìn từ mặt trước)`,
+    `Đế cắt rãnh chữ U ${c.U[0]}×${c.U[1]}mm, rộng ${N.RANH}mm để cắm 3 thanh ốp`,
     `Mép uốn tấm ốp cao ${so1(c.cao)}mm = chiều cao thanh; uốn nhiệt theo nét đứt layer UON, không cắt`,
     ...n.canh.map((t) => `CẢNH BÁO: ${t}`)];
 }
@@ -457,9 +465,9 @@ function bocBien(A, loai, S, tag) {
     if (mau === undefined) {
       nguon = chotNguon(A, loL);
       const c = N.chiTiet(nguon.k, nguon.cao), [kx, ky, kw, kh] = c.khe, { x: gx, y: gy } = nguon;
-      de = G.diff(base, G.rect(gx + kx, gy + ky, gx + kx + kw, gy + ky + kh)); ten = `Đế có khe luồn dây ${kw}×${kh}`;
+      de = G.diff(base, G.union(G.rect(gx + kx, gy + ky, gx + kx + kw, gy + ky + kh), G.fromRings([N.hinhU(nguon.k, gx, gy)]))); ten = `Đế có rãnh chữ U + khe luồn dây ${kw}×${kh}`;
       const ds = moTaNguon(nguon, PB); ranhNote = ds[0]; notes.push(...ds);
-      // tấm ốp mặt trên: lỗ Ø2 cắt, đường uốn đi kèm (layer UON). Thanh ốp cắt rời. Hình chữ U không cắt.
+      // tấm ốp mặt trên: lỗ Ø2 cắt, đường uốn đi kèm (layer UON). Thanh ốp cắt rời, cắm vào rãnh chữ U trên đế.
       phoi.push({ mat: N.MAT_OP, ma: `${tag}NGUON-TAMOP`, g: G.diff(G.rect(c.op.x0, c.op.y0, c.op.x1, c.op.y1), G.union(...c.op.lo.map(([x, y]) => G.circle(x, y, N.D_LO / 2)))), uon: [[c.op.x0, c.op.uon], [c.op.x1, c.op.uon]] });
       for (const t of c.thanh) for (let i = 0; i < t.sl; i++) phoi.push({ mat: N.MAT_THANH, ma: `${tag}NGUON-${t.ten}${t.sl > 1 ? i + 1 : ""}`, g: G.rect(0, 0, t.dai, c.cao) });
     }

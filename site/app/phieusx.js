@@ -12,7 +12,7 @@ const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_
 function lopLap(loai, A, S, ranh, nguon) { // thứ tự lắp từ dưới lên
   const nen = A.nenMat, m = (k) => { const t = R.lopMat(loai, S, k); return /^Mica/.test(t) ? "m" + t.slice(1) : t; };
   if (loai === "re") return [`Nền ${nen} (CNC cắt trước)`, "In UV lên nền (có lót trắng)", "Dán số nổi mica"];
-  if (loai === "led") return [...(nguon ? [`Bộ ốp nguồn ${N.BO[nguon.k].ten} phía sau đế`] : []), `Đế ${m("de")}${ranh ? ` (khoét ${ranh})` : nguon ? " (khe luồn dây)" : ""}`, `Khung viền ${m("vien")} rỗng ${S.vienLED}mm`, `Dẫn đèn ${m("danden")}`, `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"];
+  if (loai === "led") return [...(nguon ? [`Bộ ốp nguồn ${N.BO[nguon.k].ten} phía sau đế`] : []), `Đế ${m("de")}${ranh ? ` (khoét ${ranh})` : nguon ? " (rãnh chữ U + khe luồn dây)" : ""}`, `Khung viền ${m("vien")} rỗng ${S.vienLED}mm`, `Dẫn đèn ${m("danden")}`, `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"];
   return [`Đế ${m("de")}`, `Lót ${m("lot")}`, `Nền ${nen}`, "Tấm nền phụ + đệm", "Chi tiết nổi + đệm mica trong"];
 }
 
@@ -71,6 +71,7 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
   if (nguon) { // chỗ đặt bộ ốp nguồn phía sau đế + khe luồn dây
     const f = N.khung(nguon.k, nguon.x, nguon.y), [kx, ky, kw, kh2] = N.BO[nguon.k].khe, X = (v) => ox + (v - PB[0]) * sc, Y = (v) => oy + (v - PB[1]) * sc;
     c.save(); c.strokeStyle = "#d97706"; c.lineWidth = 4; c.setLineDash([16, 9]); c.strokeRect(X(f[0]), Y(f[1]), (f[2] - f[0]) * sc, (f[3] - f[1]) * sc); c.setLineDash([]);
+    c.lineWidth = 2; c.beginPath(); N.hinhU(nguon.k, nguon.x, nguon.y).forEach(([a, b], i) => (i ? c.lineTo(X(a), Y(b)) : c.moveTo(X(a), Y(b)))); c.closePath(); c.stroke();
     c.lineWidth = 3; c.strokeRect(X(nguon.x + kx), Y(nguon.y + ky), kw * sc, kh2 * sc);
     const t = `NGUỒN ${N.BO[nguon.k].ten} (phía sau)`; c.font = FONT(800, 20); const w = c.measureText(t).width + 20, my = Y(f[3]) - 34;
     c.fillStyle = "#d97706"; c.fillRect(X((f[0] + f[2]) / 2) - w / 2, my, w, 30); c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(t, X((f[0] + f[2]) / 2), my + 16); c.restore();

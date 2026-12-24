@@ -1,7 +1,7 @@
 // Bộ ốp nguồn đèn LED: số đo 5 bộ, gợi ý bộ theo khổ biển, tìm chỗ đặt, các chi tiết phải cắt.
 // Dùng chung cho trang chính (xem trước, kéo dời) và Web Worker (xuất file) nên chỉ làm việc với mảng toạ độ mm, không cần Clipper.
 // Số đo lấy từ bản vẽ OP_DEN_CAC_BIEN_1.ai của xưởng. Gốc toạ độ = góc trên-trái mép NGOÀI hình chữ U, Y hướng xuống.
-// Hình chữ U chỉ để biết chỗ đặt, KHÔNG cắt, KHÔNG khắc.
+// Rãnh chữ U rộng 5mm cắt thủng trên đế để cắm 3 thanh ốp mica 5mm (anh Ken chốt 24/12/2026).
 export const BO = {
   "24w": { ten: "24w", U: [72, 138], khe: [16, 11.1, 40, 6], lo: [[2.5, 43], [69.5, 43]], op: { x: -14, w: 100, day: 142.8 }, cao: 27, ngang: 72, doc: 133 },
   "60-100w": { ten: "60–100w", U: [140, 120], khe: [30, 8.9, 80, 6], lo: [[2.55, 69.8], [137.4, 69.8]], op: { x: -15, w: 170, day: 143 }, cao: 35, ngang: 140, doc: 115 },
@@ -28,10 +28,12 @@ export function goiY(w, h) {
 }
 export const caoThanh = (k, cao) => (+cao >= 10 && +cao <= 100 ? +cao : BO[k].cao);
 
+export const RANH = 5; // bề rộng rãnh chữ U = độ dày thanh ốp
+export function hinhU(k, x = 0, y = 0) { const [w, h] = BO[k].U, t = RANH; return [[0, 0], [w, 0], [w, h], [w - t, h], [w - t, t], [t, t], [t, h], [0, h]].map(([a, b]) => [a + x, b + y]); }
 // Các chi tiết phải cắt của 1 bộ (toạ độ theo gốc chữ U)
 export function chiTiet(k, cao) {
   const b = BO[k], c = caoThanh(k, cao), { x, w, day } = b.op;
-  return { cao: c, khe: b.khe, // khe luồn dây trên đế
+  return { cao: c, khe: b.khe, u: hinhU(k), U: b.U, // khe luồn dây + rãnh chữ U trên đế
     op: { x0: x, y0: -c, x1: x + w, y1: day, w, h: +(day + c).toFixed(2), lo: b.lo, uon: 0 }, // mép uốn dài đúng bằng chiều cao thanh
     thanh: [{ ten: "NGANG", dai: b.ngang, sl: 1 }, { ten: "DOC", dai: b.doc, sl: 2 }] };
 }

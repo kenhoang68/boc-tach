@@ -1,5 +1,6 @@
 // Đọc file AI (PDF compatible) / PDF bằng MuPDF: lấy mọi hình vector, hình tô gradient (clip + shade),
 // chữ đổi thành nét (từ font nhúng), vị trí ảnh. Toạ độ ra: mm, gốc trên-trái trang.
+import { docSo } from "./nhansi.js";
 import * as G from "./geom.js";
 import { laAnhThat } from "./anh.js";
 const K = 25.4 / 72;
@@ -129,6 +130,8 @@ export function capture(mupdf, bytes) {
     box = box ? [0, 0, (offX + w) * K, Math.max(box[3], h * K)] : [0, 0, w * K, h * K];
     offX += w + 50 / K;
   }
+  // font thiếu bảng tra chữ → MuPDF trả "�": đọc lại con số theo hình dáng
+  for (const g of glyphs) if (g.rings.length && (!g.ch || /[\uFFFD\uE000-\uF8FF\u0000-\u001F]/.test(g.ch))) { g.ch = docSo(mupdf, g.rings) || "\uFFFD"; g.doan = true; }
   // màu đại diện cho hình tô gradient: vẽ lại trang ở độ phân giải thấp rồi lấy trung vị trong hình
   return { page: pages[0].page, pages, doc, pageBox: box, shapes, glyphs, images, nText, nPages: pages.length };
 }

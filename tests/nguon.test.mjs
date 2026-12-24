@@ -68,9 +68,15 @@ for (const k of N.KEYS) test(`xuất DXF biển LED thật · bộ ${k}`, { skip
   assert.ok(near(Math.hypot(u.a[0] - u.b[0], u.a[1] - u.b[1]), c.op.w));
   const ngang = near(u.a[1], u.b[1]), v = ngang ? u.a[1] : u.a[0], m0 = ngang ? op[0].y0 : op[0].x0, m1 = ngang ? op[0].y1 : op[0].x1, vl = ngang ? (lo[0].y0 + lo[0].y1) / 2 : (lo[0].x0 + lo[0].x1) / 2;
   assert.ok(near(Math.min(v - m0, m1 - v), c.cao), `mép uốn ${v - m0} / ${m1 - v}`); assert.ok(near(Math.abs(vl - v), c.op.lo[0][1], 0.05), "lỗ cách đường uốn đúng bản vẽ");
-  // khe luồn dây trên đế; không có nét chữ U
+  // khe luồn dây + rãnh chữ U rộng 5mm trên đế, đúng vị trí tương đối
   const khe = d2.pl.filter((p) => co(p, c.khe[2], 6)); assert.equal(khe.length, 1);
-  assert.ok(!d2.pl.some((p) => co(p, ...N.BO[k].U)) && !d5.pl.some((p) => co(p, ...N.BO[k].U)), "không có chữ U");
+  const [Uw, Uh] = N.BO[k].U;
+  if (k !== "2nguon") { // bộ 2 nguồn to hơn biển thử này nên rãnh bị mép đế cắt, đã có cảnh báo
+    const u = d2.pl.filter((p) => co(p, Uw, Uh) && p.pts.length === 8); assert.equal(u.length, 1, "1 rãnh chữ U");
+    const dt = Math.abs(u[0].pts.reduce((t, p, i) => { const q = u[0].pts[(i + 1) % 8]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2); assert.ok(near(dt, 5 * Uw + 2 * 5 * (Uh - 5), 1), `rộng 5mm: ${dt}`);
+    assert.ok(khe[0].x0 > u[0].x0 && khe[0].x1 < u[0].x1 && khe[0].y0 > u[0].y0 && khe[0].y1 < u[0].y1, "khe dây nằm trong lòng chữ U");
+  }
+  assert.ok(!d5.pl.some((p) => co(p, Uw, Uh)));
   assert.ok(d2.pl.every((p) => p.lop === "CAT"));
   const t = out.phieu.join("\n"); assert.match(t, /Bộ ốp nguồn LED/); assert.match(t, /tâm khe luồn dây .* mép trái đế .* mép trên đế/); assert.match(t, new RegExp(`Mép uốn tấm ốp cao ${c.cao}mm`));
   assert.equal(/anh Ken xác nhận/.test(t), k === "2nguon");
