@@ -1,4 +1,6 @@
 // Web Worker: đọc file, phân tích, dựng file sản xuất — chạy nền để giao diện không đơ.
+import { ghiChu } from "./ghichu.js";
+import { doanLoaiCT } from "./tiendo.js";
 import "../lib/clipper.js";
 import "../lib/jszip.min.js";
 import * as mupdf from "../lib/mupdf.js";
@@ -119,9 +121,16 @@ async function sendAnalysis() {
 self.onmessage = async (ev) => {
   const m = ev.data;
   try {
-    if (m.type === "open" && m.loai === "qr") {
+    if (m.type === "open") {
       prog("Đang đọc file thiết kế…", 0.05);
-      cap = capture(mupdf, new Uint8Array(m.bytes)); A = null; bien = []; vay = null;
+      cap = capture(mupdf, new Uint8Array(m.bytes));
+      if (m.doan) { // mở file mới: đọc ghi chú sale rồi mới chốt loại biển
+        const ghi = ghiChu(cap), tu = doanLoaiCT(m.doan.don, { ...m.doan, ghi }); if (tu.loai) m.loai = tu.loai;
+        post("loai", { loai: m.loai, tu, ghi });
+      }
+    }
+    if (m.type === "open" && m.loai === "qr") {
+      A = null; bien = []; vay = null;
       sampleShadeColors(mupdf, cap.page, cap.shapes, cap.pageBox, cap.pages);
       prog("Đang tách mặt QR, chi tiết gương…", 0.4);
       const an = Q.qrPhanTich(cap, m.fileName || "");
@@ -131,8 +140,7 @@ self.onmessage = async (ev) => {
       qr.o = { ...m.qr }; await sendQR();
     } else if (m.type === "open" && m.loai === "vay") {
       qr = null;
-      prog("Đang đọc file thiết kế…", 0.05);
-      cap = capture(mupdf, new Uint8Array(m.bytes)); A = null; bien = [];
+      A = null; bien = [];
       prog("Đang tách hình khỏi nền…", 0.4);
       const opt = { ...V.VAY_SET, ...(m.vay || {}) };
       vay = { opt, pt: V.vayPhanTich(mupdf, cap, opt), dpiGoc: V.dpiGoc(cap), dpiAnh: V.dpiAnh(cap) };
@@ -149,8 +157,7 @@ self.onmessage = async (ev) => {
       if (n.boNenTrang !== o.boNenTrang || n.nguong !== o.nguong) { prog("Đang tách lại hình…", 0.4); vay.pt = V.vayPhanTich(mupdf, cap, n); vay.bmp = null; }
       vay.opt = n; await sendVay();
     } else if (m.type === "open") {
-      prog("Đang đọc file thiết kế…", 0.05);
-      cap = capture(mupdf, new Uint8Array(m.bytes)); vay = null; qr = null;
+      vay = null; qr = null;
       prog("Đang tách chi tiết…", 0.3);
       cap.anhThat = timAnhThat(mupdf, cap); // ảnh thật cần in (khác ảnh hiệu ứng mockup)
       const sampler = (box) => sampleShadeColors(mupdf, cap.page, cap.shapes, box, cap.pages);

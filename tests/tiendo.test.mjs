@@ -67,6 +67,25 @@ test("đơn sale đã gán file thiết kế: hiện ngay dù POS chưa xác nh�
   assert.deepEqual(ds.map((r) => r.k).sort(), ["o1", "o2"]);
 });
 
+test("đoán loại từ tên file tải lên máy: đèn khác đen, UV, dấu gạch; báo rõ dựa vào đâu", () => {
+  const f = (n) => TD.doanLoaiCT(null, { tenFile: n });
+  for (const [n, l] of [["Nguyễn Quyên - biển đèn.ai", "led"], ["Nguyễn Quyên - biển đèn.ai".normalize("NFD"), "led"], ["Loan Nguyễn - BIỂN INOX.ai", "trung_inox"], ["Tuệ An - BIỂN TRUNG ALU.ai", "trung_alu"], ["Hà - biển UV.pdf", "re"], ["Hà - biển đen trung alu.ai", "trung_alu"], ["Hà - biển đen.ai", ""], ["Hà - inox không đèn.ai", "trung_inox"], ["don_QR_123.ai", "qr"], ["ha-trung-alu.ai", "trung_alu"], ["Hiền - 2 BIỂN VẪY.ai", "vay"], ["Untitled-1.ai", ""]]) assert.equal(f(n).loai, l, n);
+  assert.equal(f("Hà - biển UV.ai").tu, "file"); assert.equal(f("Untitled-1.ai").tu, "");
+  const o = { product: "Biển số nhà", spec: "Biển số nhà INOX" };
+  assert.deepEqual(TD.doanLoaiCT(o, { tenFile: "Hà - biển đèn.ai" }), { loai: "trung_inox", tu: "don", chu: "Biển số nhà INOX", lech: [{ tu: "file", loai: "led" }] });
+  assert.equal(TD.doanLoaiCT({ product: "Biển LED 50x35" }, { tenFile: "Hà.ai" }).tu, "sp");
+});
+
+test("đoán loại từ ghi chú sale: chỉ tin cụm nói về cả tấm biển; thắng đơn và tên file", () => {
+  for (const [g, l, c] of [[["VIỀN VÂN GỖ CÁN DECAL", "LÀM NỔI NHỮNG CHỖ ĐỔ BÓNG, CÒN LẠI IN", "NỀN ALU TRẮNG SỮA MÃ EV2003"], "trung_alu", true], [["QR MICA NHÁM", "FOMEX TẶNG"], "qr", true], [["Biển có đèn led, nền inox"], "led", true],
+    [["nền inox vàng gương, chữ mica nổi"], "trung_inox", true], [["biển inox không đèn"], "trung_inox", true], [["nền alu in uv"], "re", true], [["nền alu vàng"], "trung_alu", false], [["chữ inox", "chibi in UV", "số mica đen"], "", false],
+    [["biển 37x25cm"], "", false], [["mẫu 1 nền inox", "mẫu 2 nền alu"], "", false], [["thêm mã QR góc phải"], "", false], [["CÓ TẶNG FOMEX NHA", "MICA TRẮNG SỮA"], "qr", false], [[], "", false]]) assert.deepEqual(TD.loaiTuGhi(g), { loai: l, chac: c }, g.join("|"));
+  const o = { spec: "Trung INOX" };
+  assert.deepEqual(TD.doanLoaiCT(o, { tenFile: "Hà.ai", ghi: ["Làm biển đèn"] }), { tu: "ghi", loai: "led", chu: "Làm biển đèn", lech: [{ tu: "don", loai: "trung_inox" }] });
+  assert.equal(TD.doanLoaiCT(null, { tenFile: "Hà - biển UV.ai", ghi: ["nền alu vàng"] }).loai, "re"); // ghi chú chưa rõ thì nhường tên file
+  assert.equal(TD.doanLoaiCT(null, { tenFile: "Hà.ai", ghi: ["nền alu vàng"] }).tu, "ghi");
+});
+
 test("đoán loại: ưu tiên loại gán ở app Quản lý → tên file → tên sản phẩm POS", () => {
   const cay = { parents: { "Trung ALU": {}, "Biển giá rẻ": {}, "Biển LED": {} }, children: { "Biển số nhà ALU": { parent: "Trung ALU" }, "Biển alu in UV": { parent: "Biển giá rẻ" } } };
   // loại gán thắng tên file và tên POS

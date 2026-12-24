@@ -26,3 +26,9 @@ test("đơn Nguyễn Quyên: số nhà 17, 7 tim, 4 ốc vít", { skip: !existsS
   const e = A.els.find((x) => x.name === "17"); assert.ok(e && e.isNumber); assert.equal(A.els.filter((x) => /^Tim/.test(x.name)).length, 7);
   assert.deepEqual(A.els.filter((x) => /^Ốc vít/.test(x.name)).map((x) => x.id), [9, 14, 21, 22]); assert.ok(!A.els.some((x) => x.name.includes("\uFFFD")));
 });
+test("ghi chú sale: chỉ lấy chữ ngoài tấm biển", { skip: !existsSync(NQ) && "thiếu file" }, async () => {
+  const { ghiChu } = await import("../site/app/ghichu.js"), doc = (p) => ghiChu(capture(mupdf, new Uint8Array(readFileSync(p))));
+  assert.deepEqual(doc(NQ), ["biển 37x25cm"]);
+  const TA = fileURLToPath(new URL("../site/_tmp/tuean.ai", import.meta.url));
+  if (existsSync(TA)) { const g = doc(TA); assert.equal(g.length, 3); assert.ok(g.includes("NỀN ALU TRẮNG SỮA MÃ EV2003") && !g.some((x) => /Chào mừng/.test(x))); }
+});

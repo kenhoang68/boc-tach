@@ -72,27 +72,50 @@ export async function danhDau(AU, k, i, extra = {}) {
 export const lui = (AU, k, i) => AU.fbDel(`antam/boctach/tiendo/${k}/s${i}`);
 
 // đoán loại biển (người bóc tách vẫn đổi được). Ưu tiên:
-// ① loại gán trong app Quản lý (o.spec → nhóm cha trong antam/db/prodTree) ② tên file thiết kế ③ tên sản phẩm trên POS
+// ① ghi chú sale trong file, khi nói rõ loại (là yêu cầu thật của khách) ② loại gán trong app Quản lý (o.spec → nhóm cha trong antam/db/prodTree)
+// ③ tên file thiết kế ④ ghi chú nói chưa rõ ⑤ tên sản phẩm trên POS
+const boPhuDinh = (s) => String(s || "").normalize("NFC").toLowerCase().replace(/[_\-.]+/g, " ").replace(/(^|\s)(không|khong|ko)\s+(có\s+|co\s+|cần\s+|can\s+|làm\s+|lam\s+|dùng\s+|dung\s+)?(đèn led|den led|\S+)/g, " ");
+// "đèn" (LED) khác "đen" (màu mica): chữ có dấu thì xét đúng dấu, không dấu thì chỉ nhận cụm rõ nghĩa
+const coDen = (goc, n) => /đèn/.test(goc) || /\bled\b/.test(n) || (/den led|bien den|hop den|co den/.test(n) && !/đen/.test(goc));
 export function loaiTuChu(s) {
-  const n = norm(s);
+  const goc = boPhuDinh(s), n = norm(goc);
   if (!n) return "";
   if (/bien vay|vay cam tay|cam tay/.test(n)) return "vay";
   if (/\bqr\b|ma qr|qrcode|de ban/.test(n)) return "qr";
-  if (/\bled\b|den led|bien den|hop den/.test(n)) return "led";
+  if (coDen(goc, n)) return "led";
   if (/inox/.test(n)) return "trung_inox";
   if (/trung alu/.test(n)) return "trung_alu";
-  if (/gia re|bsn re|alu in|in uv/.test(n)) return "re";
+  if (/gia re|bsn re|alu in|\buv\b/.test(n)) return "re";
   if (/alu|mica/.test(n)) return "trung_alu";
   return "";
 }
-export function doanLoai(o, { tenFile = "", cay = null } = {}) {
-  if (!o) return loaiTuChu(tenFile);
-  if (o.spec) {
-    const ch = cay && cay.children && cay.children[o.spec], cha = ch ? ch.parent : cay && cay.parents && cay.parents[o.spec] ? o.spec : "";
-    const lo = loaiTuChu(cha) || loaiTuChu(o.spec); if (lo) return lo;
-  }
-  return loaiTuChu(String(tenFile).replace(/\.(ai|pdf)$/i, "")) || loaiTuChu([o.product, ...(Array.isArray(o.items) ? o.items.map((x) => x.name || "") : [])].join(" "));
+// ghi chú hay nhắc vật liệu của từng chi tiết ("chữ inox", "chibi in UV") nên chỉ tin cụm nói về cả tấm biển / nền biển
+export function loaiTuGhi(ds) {
+  const goc = boPhuDinh((ds || []).join(" ; ")), n = norm(goc), ra = (loai, chac = true) => ({ loai, chac });
+  if (!n) return ra("", false);
+  if (/bien vay|cam tay/.test(n)) return ra("vay");
+  if (/\bqr( code)?( de ban)? (mica|alu|fomex)|qr( code)? de ban|(mica|alu) qr/.test(n)) return ra("qr");
+  if (coDen(goc, n)) return ra("led");
+  const ix = /(trung|bien|nen|mat)( \S+)? inox|inox (lam )?nen/.test(n), al = /(trung|bien|nen|mat)( \S+)? alu|alu (lam )?nen/.test(n);
+  if (ix && al) return ra("", false); // nhắc cả 2 loại nền: không đoán
+  if (ix) return ra("trung_inox");
+  if (/trung alu/.test(n)) return ra("trung_alu");
+  if (/gia re|bsn re/.test(n)) return ra("re");
+  if (al) return /\bnoi\b/.test(n) ? ra("trung_alu") : /\bin\b|\buv\b/.test(n) ? ra("re") : ra("trung_alu", false);
+  if (/tang (kem )?fomex|fomex tang/.test(n)) return ra("qr", false); // xưởng chỉ tặng fomex kèm QR để bàn
+  return ra("", false);
 }
+// → { loai, tu: "ghi" | "don" | "file" | "sp" | "", chu: chữ đã dựa vào, lech: [{tu, loai}] các nguồn nói khác }
+export function doanLoaiCT(o, { tenFile = "", cay = null, ghi = null } = {}) {
+  const ten = String(tenFile).replace(/\.(ai|pdf)$/i, ""), g = loaiTuGhi(ghi), chuGhi = (ghi || []).join(" · ");
+  const sp = o ? [o.product, ...(Array.isArray(o.items) ? o.items.map((x) => x.name || "") : [])].filter(Boolean).join(" ") : "";
+  let don = "";
+  if (o && o.spec) { const ch = cay && cay.children && cay.children[o.spec], cha = ch ? ch.parent : cay && cay.parents && cay.parents[o.spec] ? o.spec : ""; don = loaiTuChu(cha) || loaiTuChu(o.spec); }
+  const ds = [{ tu: "ghi", loai: g.chac ? g.loai : "", chu: chuGhi }, { tu: "don", loai: don, chu: o ? o.spec : "" }, { tu: "file", loai: loaiTuChu(ten), chu: ten }];
+  const c = [...ds, { tu: "ghi", loai: g.loai, chu: chuGhi }, { tu: "sp", loai: loaiTuChu(sp), chu: (o && o.product) || sp }].find((x) => x.loai);
+  return c ? { ...c, lech: ds.filter((x) => x.loai && x.loai !== c.loai).map(({ tu, loai }) => ({ tu, loai })) } : { loai: "", tu: "", chu: "", lech: [] };
+}
+export const doanLoai = (o, opt) => doanLoaiCT(o, opt).loai;
 // cây sản phẩm của app Quản lý (nhóm cha → loại con) để biết loại gán thuộc nhóm nào
 export const taiCay = async (AU) => { try { return (await AU.fbGet("antam/db/prodTree")) || null; } catch { return null; } };
 // file thiết kế đã xong 30 ngày (hoặc gán quá 90 ngày) thì xoá khỏi kho cho nhẹ
