@@ -1,5 +1,5 @@
 // Đăng nhập máy + thợ chọn tên/PIN, chép cách làm của app Cầu dắt xe (Firebase REST, không cần SDK).
-// Dùng CHUNG khoá localStorage "cauxe_auth" / "cauxe_who" với app cầu xe: cùng tên miền kenhoang68.github.io
+// Dùng CHUNG khoá localStorage "cauxe_auth" / "cauxe_who" với app cầu xe: cùng tên miền (trang cauxe.html)
 // nên máy đã kết nối ở app cầu xe thì vào bóc tách biển không phải đăng nhập lại (và ngược lại).
 // Không ghi mật khẩu vào mã: máy chưa có phiên thì quản lý nhập tài khoản Firebase 1 lần.
 export const FB_KEY = "AIzaSyARi7-qaOXfgwVKs-8qD_HKQXyWYkYry8E";
@@ -79,7 +79,7 @@ const CSS = `.gate{position:fixed;inset:0;background:var(--bg);display:flex;alig
 .gate .cach{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.gate .cach button{flex:1;border:0;background:var(--card);padding:9px;font-weight:600;font-size:13.5px;color:var(--ink);cursor:pointer}.gate .cach button.on{background:var(--g);color:#fff}
 .gate .err{color:var(--o);font-size:13px;min-height:1.2em}.gate [hidden],.gate[hidden]{display:none!important}`;
 const HTML = `<div class="gate" id="gate" hidden><div class="gc">
-  <h1 id="gTitle">An Tâm Decor</h1><div class="cach" role="tablist"><button id="gCEmail" role="tab">Email + mật khẩu</button><button id="gCPin" role="tab">Mã PIN</button></div><p class="sub" id="gSub">Chọn tên và nhập mã PIN để vào.</p>
+  <img id="gLogo" alt="" width="64" height="64" style="border-radius:16px;align-self:center" hidden><h1 id="gTitle">An Tâm Decor</h1><div class="cach" role="tablist"><button id="gCEmail" role="tab">Email + mật khẩu</button><button id="gCPin" role="tab">Mã PIN</button></div><p class="sub" id="gSub">Chọn tên và nhập mã PIN để vào.</p>
   <div id="gPin"><select id="gWho" aria-label="Chọn thợ"><option value="">— đang tải danh sách thợ… —</option></select>
     <input type="password" id="gCode" class="pin" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="8" aria-label="Mã PIN" style="margin-top:8px">
     <button class="btn" id="gGo" style="margin-top:8px;width:100%">Vào</button></div>
@@ -115,10 +115,10 @@ async function loadEmployees() {
 }
 export function logoutWorker() { who = null; lsSet("cauxe_who", null); err(""); ui(); if (!employees.length && auth) loadEmployees(); }
 export function disconnect() { auth = null; lsSet("cauxe_auth", null); logoutWorker(); }
-export async function initGate({ title, onState }) {
+export async function initGate({ title, logo, onState }) {
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   document.body.insertAdjacentHTML("beforeend", HTML);
-  $("gTitle").textContent = title; onChange = onState || onChange;
+  $("gTitle").textContent = title; if (logo) { $("gLogo").src = logo; $("gLogo").hidden = false; } onChange = onState || onChange;
   const chonCach = (c) => { cach = c; lsSet("bt_cach", c); err(""); ui(); (c === "pin" ? $("gWho") : $("gEmail")).focus(); };
   $("gCEmail").onclick = () => chonCach("email"); $("gCPin").onclick = () => chonCach("pin");
   $("gGo").onclick = () => {

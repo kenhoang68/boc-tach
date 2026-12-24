@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bóc Tách Lớp Biển</title>
+<title>Bóc Tách Lớp Biển · An Tâm Decor</title>
+<link rel="icon" type="image/png" href="./img/logo.png">
+<link rel="apple-touch-icon" href="./img/logo-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -32,7 +34,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--g);ma
 <body>
 <style>
 header{background:var(--g);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
-.logo{width:36px;height:36px;border-radius:9px;background:#fff;color:var(--g);display:grid;place-items:center;font-weight:800}
+.logo{width:44px;height:44px;border-radius:11px;display:block;flex:none}
 header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;font-weight:400;font-size:12px;opacity:.85}
 .steps{display:flex;gap:6px;align-items:center;margin-left:18px;flex-wrap:wrap}.steps[hidden]{display:none}
 .st{padding:7px 13px;border-radius:20px;background:rgba(255,255,255,.12);color:#cfe6d6;font-weight:600;font-size:13px;border:0}
@@ -44,7 +46,7 @@ header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;
 .hd-r button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:600}
 </style>
 <header>
-  <div class="logo">AT</div>
+  <img class="logo" id="logo" src="./img/logo.png" alt="An Tâm Decor">
   <h1>Bóc Tách Lớp Biển<small>An Tâm Decor · file cắt + file in từ thiết kế sale</small></h1>
   <nav class="steps"><button class="st on" id="s1">1 · Tải file</button><span>›</span><button class="st" id="s2">2 · Gán nhóm chi tiết</button><span>›</span><button class="st" id="s3">3 · Xuất file</button></nav>
   <nav class="prod" aria-label="Sản phẩm"><a class="on" href="./index.html">Biển</a><a href="./cauxe.html">Cầu dắt xe</a></nav>
@@ -406,6 +408,7 @@ const R = await import("./app/rules.js").catch(() => null);
 const N = await import("./app/nguon.js").catch(() => null);
 const AU = await import("./app/auth.js");
 const QY = await import("./app/quyen.js");
+const CD = await import("./app/caidat.js");
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -521,7 +524,8 @@ function renderBien(m) {
   const on = $("#bienOn"); if (on) on.onchange = () => { bs[m.cur].on = on.checked; worker.postMessage({ type: "bienOn", idx: m.cur, on: on.checked }); renderBien(m); };
 }
 // ---------- QR code để bàn ----------
-let qrNum = Object.assign({ luoi: 90, deW: 140, deH: 60, deR: 5, ho: 0.2 }, store.get("bt_qr", {})), qrPick = {}; // qrPick: lựa chọn riêng cho file đang mở
+const qrNum0 = { luoi: 90, deW: 140, deH: 60, deR: 5, ho: 0.2 }, vayOpt0 = { vien: 3, mauVien: "#ffffff", boNenTrang: true, gom: 3, muot: 8, day: "5mm" };
+let qrNum = Object.assign({}, qrNum0, store.get("bt_qr", {})), qrPick = {}; // qrPick: lựa chọn riêng cho file đang mở
 const qrSend = () => ({ ...qrNum, ...qrPick });
 const GTEN = { vang: "Gương vàng 2mm", bac: "Gương bạc 2mm", in: "In màu (không gương)" };
 function renderQR(m) {
@@ -548,7 +552,7 @@ $("#qList").onchange = (e) => { const s = e.target.closest("[data-g]"); if (s) s
 for (const [k, id] of [["luoi", "qLuoi"], ["deW", "qDeW"], ["deH", "qDeH"], ["deR", "qDeR"], ["ho", "qHo"]]) $("#" + id).onchange = (e) => { const v = +e.target.value; if (v >= 0) setQR({ [k]: v }, true); };
 $("#qGo").onclick = () => $("#go").onclick();
 // ---------- biển vẫy cầm tay ----------
-let vayOpt = Object.assign({ vien: 3, mauVien: "#ffffff", boNenTrang: true, gom: 3, muot: 8, day: "5mm" }, store.get("bt_vay", {}));
+let vayOpt = Object.assign({}, vayOpt0, store.get("bt_vay", {}));
 function renderVay(m) {
   const v = m.vay, o = v.opt;
   $("#vImg").src = URL.createObjectURL(m.png);
@@ -1333,6 +1337,17 @@ async function taiQuyen(who) {
   if (who && who.email && (await QY.laChu(who.email))) { vaiTro = "admin"; if (toi) toi.vt = "admin"; } store.set("bt_vt", vaiTro);
   if (vaiTro === "khong") { AU.logoutWorker(); AU.baoLoi(`${who.name}: chưa được cấp quyền dùng app Bóc tách — báo Admin.`); return; }
   veToi(who); if ($("#dlg").open) veNhanSu();
+  luuCaiDat();
+}
+// cài đặt máy ↔ tài khoản (đổi tên miền không mất cài đặt)
+async function luuCaiDat() {
+  const w = AU.worker(); if (!w || !AU.connected()) return;
+  try {
+    const c = await CD.dongBo(AU, store, toi ? toi.key : QY.khoa(w.email ? "tk:" + w.email : w.id), { bt_set: DEF_SET, bt_kho: DEF_KHO, bt_ranh: R ? R.DEFAULT_RANH : [], bt_ranhChon: -2, bt_qr: qrNum0, bt_vay: vayOpt0 });
+    if (!c) return;
+    Object.assign(S, c.bt_set || {}); kho = c.bt_kho || kho; ranhList = c.bt_ranh || ranhList; if ("bt_ranhChon" in c) ranhChon = c.bt_ranhChon; Object.assign(qrNum, c.bt_qr || {}); Object.assign(vayOpt, c.bt_vay || {});
+    fillMatOptions(); renderXK(); if (A) renderAll(); tell("Đã lấy lại cài đặt của anh/chị trên máy này.");
+  } catch (e) { console.warn("cài đặt", e); }
 }
 function veNhanSu() {
   $("#nsBox").hidden = !laAdmin(); if (!laAdmin()) return;
@@ -1354,7 +1369,7 @@ $("#nsTb").onchange = async (ev) => {
   veNhanSu();
 };
 
-AU.initGate({ title: "Bóc Tách Lớp Biển", onState: ({ connected, who }) => {
+AU.initGate({ title: "Bóc Tách Lớp Biển", logo: $("#logo").src, onState: ({ connected, who }) => {
   if (!who && vaiTro) { vaiTro = ""; store.set("bt_vt", ""); } // người sau đăng nhập không mang vai trò người trước
   veToi(who); $("#whoOut").hidden = !who;
   if (connected) { pullCloud(); taiKhoTam(); loadDon().then((ok) => ok && moDonTuLink()); }
@@ -1405,7 +1420,7 @@ $("#ranhFile").onchange = async (e) => {
 $("#khoAdd").onclick = () => { kho.push({ ten: "Mica màu mới", hex: "#3366cc" }); renderSet(); };
 $("#params").oninput = (e) => { const k = e.target.dataset.k; if (k) S[k] = parseFloat(e.target.value) || 0; };
 $("#setReset").onclick = () => { Object.assign(S, DEF_SET); kho = JSON.parse(JSON.stringify(DEF_KHO)); ranhList = JSON.parse(JSON.stringify(R.DEFAULT_RANH)); ranhChon = -2; renderSet(); };
-$("#setClose").onclick = () => { store.set("bt_set", S); store.set("bt_kho", kho); store.set("bt_ranh", ranhList); store.set("bt_ranhChon", ranhChon); $("#dlg").close(); fillMatOptions(); renderAll(); renderXK(); };
+$("#setClose").onclick = () => { store.set("bt_set", S); store.set("bt_kho", kho); store.set("bt_ranh", ranhList); store.set("bt_ranhChon", ranhChon); $("#dlg").close(); fillMatOptions(); renderAll(); renderXK(); luuCaiDat(); };
 fillMatOptions();
 }
 // Ô chọn vật liệu: bấm vào là gõ để tìm (gõ không dấu cũng được), ↑↓ + Enter để chọn, Esc để đóng
