@@ -148,6 +148,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
 .lbar button.on{background:var(--g);border-color:var(--g);color:#fff}.lbar button:disabled{opacity:.55;cursor:default}.lbar button.on:disabled{opacity:1}
 .lbar small{flex:1;min-width:220px;color:var(--mut);font-size:12px;line-height:1.4}.lbar.ngo{border-color:#d97706}.lbar.ngo small{color:#d97706;font-weight:600}
 .lbar .gsale{flex-basis:100%;margin:2px 0 0;padding-top:7px;border-top:1px dashed var(--line);line-height:1.5;overflow-wrap:anywhere}
+.lbar .gsale .ok{font-size:12px;color:light-dark(#127a3e,#5fd08f)}.lbar .gsale .cx{color:#d97706;font-size:12px;font-weight:600}
 #v2.tai .grid{opacity:.35;pointer-events:none}
 .canhvl{color:#d97706;font-size:11px;font-weight:600;line-height:1.35;margin-top:2px}
 .act{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
@@ -435,7 +436,7 @@ worker.onmessage = (ev) => {
   else if (m.type === "error") { const e = $("#err" + (progTarget === 3 ? 3 : 1)); e.style.display = "block"; e.textContent = "Lỗi: " + m.msg; progEl(progTarget).box.classList.remove("on"); if (dangTai) { dangTai = false; loiTai = m.msg; renderLoai(); } }
   else if (m.type === "loai") { loai = m.loai; store.set("bt_loai", loai); loaiTu = m.tu; ghiSale = m.ghi; }
   else if (m.type === "analysis") onAnalysis(m);
-  else if (m.type === "assign") { for (const a of m.els) Object.assign(els.find((e) => e.id === a.id) || {}, a); A.nenMat = m.nenMat; matLop = {}; ngSt = []; ngGui = []; fillMatOptions(); renderAll(); dangTai = false; renderLoai(); }
+  else if (m.type === "assign") { for (const a of m.els) Object.assign(els.find((e) => e.id === a.id) || {}, a); A.nenMat = m.nenMat; A.vlGhi = m.vlGhi; matLop = {}; ngSt = []; ngGui = []; fillMatOptions(); renderAll(); dangTai = false; renderLoai(); }
   else if (m.type === "built") onBuilt(m);
   else if (m.type === "note") note2(m.msg);
   else if (m.type === "lamNet") onLamNet(m);
@@ -459,8 +460,9 @@ function renderLoai() {
     : t.tu === "file" ? "Tự chọn theo tên file. Sai thì bấm loại đúng, app tải lại luôn."
     : t.tu === "sp" ? `Tự chọn theo tên sản phẩm trên POS: “${t.chu}”.`
     : `⚠ Ghi chú trong file và tên file đều không nói loại biển – đang tạm để ${tenLoai(loai)}. Anh bấm chọn đúng loại.`;
+  const vg = A && !A.vay && !A.qr && !dangTai ? A.vlGhi : null; // vật liệu app đọc được từ ghi chú
   $("#lbar").classList.toggle("ngo", !!ngo); $("#v2").classList.toggle("tai", dangTai || !!loiTai);
-  $("#lbar").innerHTML = `<b>Loại biển</b>${LOAI.map(([k, ten, d]) => `<button data-k="${k}" class="${k === loai ? "on" : ""}" title="${esc(d)}"${dangTai ? " disabled" : ""}>${ten}</button>`).join("")}<small>${esc(y)}${lech.length && !dangTai && !loiTai ? ` ⚠ ${esc(lech.map((l) => `${{ ghi: "ghi chú sale", don: "đơn hàng", file: "tên file" }[l.tu]} lại ghi ${tenLoai(l.loai)}`).join(", "))} – kiểm tra lại.` : ""}</small>${ghiSale.length ? `<p class="gsale"><b>Ghi chú của sale:</b> ${esc(ghiSale.join(" · "))}</p>` : ""}`;
+  $("#lbar").innerHTML = `<b>Loại biển</b>${LOAI.map(([k, ten, d]) => `<button data-k="${k}" class="${k === loai ? "on" : ""}" title="${esc(d)}"${dangTai ? " disabled" : ""}>${ten}</button>`).join("")}<small>${esc(y)}${lech.length && !dangTai && !loiTai ? ` ⚠ ${esc(lech.map((l) => `${{ ghi: "ghi chú sale", don: "đơn hàng", file: "tên file" }[l.tu]} lại ghi ${tenLoai(l.loai)}`).join(", "))} – kiểm tra lại.` : ""}</small>${ghiSale.length ? `<p class="gsale"><b>Ghi chú của sale:</b> ${esc(ghiSale.join(" · "))}${vg && vg.ap.length ? `<br><span class="ok">✓ Đã tự chọn theo ghi chú: ${esc(vg.ap.join(" · "))}</span>` : ""}${vg && vg.chua.length ? `<br><span class="cx">Anh tự xem giúp: ${esc(vg.chua.map((x) => `“${x}”`).join(" · "))}</span>` : ""}</p>` : ""}`;
 }
 $("#lbar").onclick = (e) => { const b = e.target.closest("button[data-k]"); if (b && !dangTai) doiLoai(b.dataset.k); };
 // đổi loại ở bước 2 → gán lại từ đầu theo loại mới
@@ -468,7 +470,7 @@ function doiLoai(k) {
   const cu = loai; loaiTu = { tu: "tay" }; loai = k; store.set("bt_loai", k);
   if (k === cu && !loiTai) return renderLoai();
   built = null; dangTai = true;
-  if (!loiTai && A && modeOf(k) === "bien" && !A.vay && !A.qr) { matLop = {}; ngSt = []; ngGui = []; progTarget = 1; worker.postMessage({ type: "defaults", loai, kho, S }); } // cùng là biển số: chi tiết đã tách sẵn, chỉ gán lại nên xong ngay
+  if (!loiTai && A && modeOf(k) === "bien" && !A.vay && !A.qr) { matLop = {}; ngSt = []; ngGui = []; progTarget = 1; worker.postMessage({ type: "defaults", loai, kho, S, khoTam }); } // cùng là biển số: chi tiết đã tách sẵn, chỉ gán lại nên xong ngay
   else openBytes();
   renderLoai();
 }
@@ -493,7 +495,7 @@ async function openFile(f) {
 // thông tin gửi worker để đoán loại (chỉ phần cần dùng của đơn)
 const goiDoan = (o, tenFile) => ({ don: o ? { spec: o.spec || "", product: o.product || "", items: Array.isArray(o.items) ? o.items.map((x) => ({ name: (x && x.name) || "" })) : [] } : null, tenFile, cay: donCay });
 let lastBytes = null, daNet = null; // daNet: kết quả làm nét logo của file đang mở
-function openBytes(doan = null) { built = null; loiTai = ""; matLop = {}; ngSt = []; ngGui = []; netDang = null; toKhoi = 0; moNhom = new Set(); const bytes = lastBytes.slice(0); progTarget = 1; qrPick = {}; worker.postMessage({ type: "open", bytes, loai, kho, S, vay: vayOpt, qr: qrSend(), fileName, doan }, [bytes]); }
+function openBytes(doan = null) { built = null; loiTai = ""; matLop = {}; ngSt = []; ngGui = []; netDang = null; toKhoi = 0; moNhom = new Set(); const bytes = lastBytes.slice(0); progTarget = 1; qrPick = {}; worker.postMessage({ type: "open", bytes, loai, kho, S, vay: vayOpt, qr: qrSend(), fileName, doan, khoTam }, [bytes]); }
 
 // ---------- bước 2 ----------
 function onAnalysis(m) {
@@ -810,7 +812,7 @@ const note2 = (t) => { $("#note2").textContent = t || ""; };
 $("#bMerge").onclick = () => { if (sel.size < 2) return note2("Chọn từ 2 chi tiết trở lên để gộp (giữ Shift khi bấm)."); note2(); progTarget = 1; worker.postMessage({ type: "merge", ids: [...sel], assign: assignAll() }); };
 $("#bSplit").onclick = () => { if (!sel.size) return note2("Chọn chi tiết cần tách trước."); note2(); progTarget = 1; worker.postMessage({ type: "split", ids: [...sel], assign: assignAll() }); };
 $("#bPlate").onclick = () => { if (sel.size !== 1) return note2("Chọn đúng 1 chi tiết để đặt làm viền biển."); note2(); ngSt[A.cur || 0] = {}; progTarget = 1; worker.postMessage({ type: "plateEl", id: [...sel][0], assign: assignAll(), loai, kho, S }); };
-$("#reset").onclick = () => worker.postMessage({ type: "defaults", loai, kho, S });
+$("#reset").onclick = () => worker.postMessage({ type: "defaults", loai, kho, S, khoTam });
 
 // vẽ biển + khung chi tiết
 const cv = $("#cv"), cx = cv.getContext("2d");

@@ -453,6 +453,7 @@ function bocBien(A, loai, S, tag) {
   if (loai === "trung_inox" || loai === "led") thung = G.inter(G.union(...onNen.map((e) => e.gc)), plate);
   else if (loai === "trung_alu") { const pn = onNen.filter((e) => e.nhom === "panel"); if (pn.length) thung = G.offset(G.offset(G.inter(G.union(...pn.map((e) => e.gc)), plate), -R, "round"), R, "round"); }
   let nen = G.diff(base, thung), cau = { nen: [] }, notes = [];
+  if (A.ghiSale && A.ghiSale.length) { const g = A.ghiSale.join(" · "); notes.push(...(g.length > 190 ? A.ghiSale.map((x) => `Ghi chú sale: ${x}`) : [`Ghi chú sale: ${g}`])); }
   if (isInox(nenMat) && thung.length) { const r = giuLoi(nen, 1, S.loiTo); nen = r.g; cau.nen = r.cau; notes.push("Nền: " + (r.notes.join("; ") || "không có lõi rời")); }
   // ---- chi tiết nổi (mặt) ----
   const phoi = []; // {mat, ma, g}

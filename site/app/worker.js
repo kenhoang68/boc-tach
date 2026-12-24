@@ -1,6 +1,7 @@
 // Web Worker: đọc file, phân tích, dựng file sản xuất — chạy nền để giao diện không đơ.
 import { ghiChu } from "./ghichu.js";
 import { doanLoaiCT } from "./tiendo.js";
+import { apVatLieu } from "./vlghi.js";
 import "../lib/clipper.js";
 import "../lib/jszip.min.js";
 import * as mupdf from "../lib/mupdf.js";
@@ -110,12 +111,15 @@ function splitEl(e) {
   if (left.size) out[0].parts.push(...left);
   return out;
 }
+let ghiSale = [], khoTam = []; // ghi chú sale trong file đang mở · tên tấm trong Kho
+// gán mặc định theo loại biển rồi áp vật liệu sale ghi trong file
+function macDinh(A, m) { if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale) : null; }
 async function sendAnalysis() {
   A.VB = G.bounds(G.union(A.plate, ...A.els.filter((e) => e.kind !== "screw").map((e) => e.g)));
   const png = await renderPreview();
   if (bien[cur]) { bien[cur].A = A; bien[cur].plateIdx = store.plateIdx; }
   const bienV = bien.map((b) => ({ w: b.A.PB[2] - b.A.PB[0], h: b.A.PB[3] - b.A.PB[1], n: b.A.els.length, qty: b.qty, on: b.on }));
-  post("analysis", { plateRings: A.plate.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC])), bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
+  post("analysis", { vlGhi: A.vlGhi || null, plateRings: A.plate.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC])), bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
 }
 
 self.onmessage = async (ev) => {
@@ -125,7 +129,7 @@ self.onmessage = async (ev) => {
       prog("Đang đọc file thiết kế…", 0.05);
       cap = capture(mupdf, new Uint8Array(m.bytes));
       if (m.doan) { // mở file mới: đọc ghi chú sale rồi mới chốt loại biển
-        const ghi = ghiChu(cap), tu = doanLoaiCT(m.doan.don, { ...m.doan, ghi }); if (tu.loai) m.loai = tu.loai;
+        const ghi = (ghiSale = ghiChu(cap)), tu = doanLoaiCT(m.doan.don, { ...m.doan, ghi }); if (tu.loai) m.loai = tu.loai;
         post("loai", { loai: m.loai, tu, ghi });
       }
     }
@@ -164,7 +168,7 @@ self.onmessage = async (ev) => {
       // giữ lại dữ liệu để đổi viền biển / gộp chi tiết
       const res = R.analyzeFull(cap, m.S, sampler);
       bien = res.signs; cur = 0;
-      for (const b of bien) { b.A.plateRgb = b.plateRgb; R.defaults(b.A, m.loai, m.kho, m.S); }
+      for (const b of bien) { b.A.plateRgb = b.plateRgb; macDinh(b.A, m); }
       A = bien[0].A; store = { ...res.store, cands: bien[0].cands, plateIdx: 0 };
       await sendAnalysis();
     } else if (m.type === "bien") { // chuyển sang xem biển khác trong file
@@ -179,11 +183,11 @@ self.onmessage = async (ev) => {
       store.plateIdx = m.idx;
       A = R.buildElements(store.cands[m.idx].g, store.shapes, store.runs, cap, m.S);
       A.plateRgb = R.toHex(store.cands[m.idx].rgb);
-      R.defaults(A, m.loai, m.kho, m.S);
+      macDinh(A, m);
       await sendAnalysis();
     } else if (m.type === "defaults") {
-      for (const b of bien.length ? bien : [{ A }]) { b.A.nenMat = null; R.defaults(b.A, m.loai, m.kho, m.S); }
-      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD })), nenMat: A.nenMat });
+      for (const b of bien.length ? bien : [{ A }]) { b.A.nenMat = null; macDinh(b.A, m); }
+      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD })), nenMat: A.nenMat, vlGhi: A.vlGhi });
     } else if (m.type === "plateEl") { // "Đặt làm viền biển": lấy viền ngoài của chi tiết đang chọn
       applyAssign(m.assign);
       const el = A.els.find((e) => e.id === m.id); if (!el) return;
@@ -191,7 +195,7 @@ self.onmessage = async (ev) => {
       const plate = G.outerOnly(el.g);
       A = R.buildElements(plate, store.shapes, store.runs, cap, m.S);
       A.plateRgb = R.toHex(el.rgb); store.plateIdx = -1;
-      R.defaults(A, m.loai, m.kho, m.S);
+      macDinh(A, m);
       await sendAnalysis();
     } else if (m.type === "merge") {
       applyAssign(m.assign);
@@ -241,7 +245,7 @@ self.onmessage = async (ev) => {
       applyAssign(m.assign);
       const lam = (bien.length ? bien : [{ A, qty: 1, on: true }]).filter((b) => b.on);
       if (!lam.length) throw new Error("Chưa chọn biển nào để làm");
-      for (const b of lam) b.A.nenMat = m.nenMat;
+      for (const b of lam) { b.A.nenMat = m.nenMat; b.A.ghiSale = b === lam[0] ? ghiSale : null; }
       if (bien.length) bien.forEach((b, i) => { b.A.nguon = (m.nguon || [])[i] || null; }); // bộ ốp nguồn thợ chọn cho từng biển
       // tự làm nét ảnh mờ ngay trên file đang mở (không đọc lại file → giữ nguyên nhóm/vật liệu/lỗ khoan đã gán)
       if (m.net && !cap.daNet && lam.some((b) => b.A.els.some((e) => e.nhom !== "bo" && e.parts.some((p) => p.anh)))) {

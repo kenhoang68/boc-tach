@@ -32,3 +32,10 @@ test("ghi chú sale: chỉ lấy chữ ngoài tấm biển", { skip: !existsSync
   const TA = fileURLToPath(new URL("../site/_tmp/tuean.ai", import.meta.url));
   if (existsSync(TA)) { const g = doc(TA); assert.equal(g.length, 3); assert.ok(g.includes("NỀN ALU TRẮNG SỮA MÃ EV2003") && !g.some((x) => /Chào mừng/.test(x))); }
 });
+test("đơn Tuệ An: nền Alu trắng sữa theo ghi chú, ghi chú in lên phiếu", { skip: !existsSync(fileURLToPath(new URL("../site/_tmp/tuean.ai", import.meta.url))) && "thiếu file" }, async () => {
+  const { ghiChu } = await import("../site/app/ghichu.js"), { apVatLieu } = await import("../site/app/vlghi.js");
+  const cap = capture(mupdf, new Uint8Array(readFileSync(fileURLToPath(new URL("../site/_tmp/tuean.ai", import.meta.url))))), A = R.analyzeFull(cap, R.DEFAULT_SET, (b) => sampleShadeColors(mupdf, cap.page, cap.shapes, b, cap.pages)).A;
+  A.ghiSale = ghiChu(cap); R.defaults(A, "trung_alu", R.DEFAULT_KHO); apVatLieu(A, "trung_alu", R.DEFAULT_KHO, [], A.ghiSale); assert.equal(A.nenMat, "Alu trắng sữa 3mm");
+  const o = await R.buildNhieu([{ A, qty: 1 }], "trung_alu", R.DEFAULT_KHO, R.DEFAULT_SET, "T", async () => {});
+  assert.ok(o.phieu.some((l) => /^Ghi chú sale: .*EV2003/.test(l))); assert.ok(o.phieu.includes("Nền: Alu trắng sữa 3mm"));
+});
