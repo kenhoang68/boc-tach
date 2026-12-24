@@ -52,7 +52,7 @@ header h1{font-size:17px;margin:0;line-height:1.2}header h1 small{display:block;
 </header>
 
 <style>
-main{max-width:1440px;margin:0 auto;padding:16px}
+main{max-width:1440px;margin:0 auto;padding:16px}main:has(#v2.on){max-width:1760px}
 .view{display:none}.view.on{display:block}
 #v1 .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
 .drop{border:2px dashed #8fc1a0;border-radius:14px;background:var(--gl);min-height:300px;display:grid;place-items:center;text-align:center;padding:24px;transition:background .2s}
@@ -96,7 +96,7 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px}
 </section>
 
 <style>
-#v2 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,640px);gap:16px;align-items:start}
+#v2 .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
 .stage{position:relative;background:repeating-conic-gradient(var(--soft) 0 25%,var(--card) 0 50%) 0 0/18px 18px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .stage canvas{display:block;width:100%;height:auto;cursor:pointer}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}
@@ -107,7 +107,32 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px}
 .box select{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px;background:var(--card)}
 .bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:9px;padding:8px 10px;margin-bottom:10px;font-size:13px}
 .bulk select{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--card);max-width:190px}
-.tbl{max-height:62vh;overflow:auto;border-top:1px solid var(--line)}
+#bien2>.card:first-child{position:sticky;top:12px}
+.khois{--c1:light-dark(#c2740c,#e0a03a);--c2:light-dark(#1f63c4,#4c93ea);--c3:light-dark(#127a3e,#35b06a);--n1:light-dark(#fdf1e0,#2e2418);--n2:light-dark(#e6effb,#18253c);--n3:light-dark(#e3f4e9,#143322);display:grid;gap:12px}
+.khoi{border:1px solid var(--line);border-radius:11px;overflow:hidden}.khoi.to{box-shadow:0 0 0 2px var(--ck)}
+.k1{--ck:var(--c1);--nk:var(--n1)}.k2{--ck:var(--c2);--nk:var(--n2)}.k3{--ck:var(--c3);--nk:var(--n3)}
+.kh{display:flex;align-items:center;background:var(--nk)}
+.kh .kt{flex:1;display:flex;align-items:center;gap:9px;border:0;background:none;text-align:left;padding:10px 12px;min-height:46px;flex-wrap:wrap}
+.kh .kt b{font-size:14px;letter-spacing:.2px}.kh .kt small{color:var(--mut);font-size:12px}.kh .kt i,.khois .num.lp{background:var(--ck);color:light-dark(#fff,#10160f)}
+.kh .kt i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px/1 inherit;font-style:normal}
+.kh .kx{border:0;background:none;padding:0 14px;min-height:46px;font-size:13px;color:var(--ink)}.kh .kx span{display:inline-block;transition:transform .15s}.khoi.gon .kx span{transform:rotate(-90deg)}
+.khois table{table-layout:fixed}.khois col.a{width:44px}.khois col.c{width:104px}.khois col.d{width:37%}.khois col.e{width:88px}.khois td{padding:7px 6px}.khois td:first-child{padding-left:10px}
+.khois tr:last-child>td{border-bottom:0}.khois .nm{max-width:none}
+.lopn{display:block;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;background:var(--soft)}
+.tusinh{color:var(--ck);font-size:11px}
+.nhomc{padding:6px 12px;font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--c3);background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.nhomc.uv{color:var(--c1)}.nhomc.bo{color:var(--mut)}
+.them{display:block;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:8px 12px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.them:hover{color:var(--ink)}
+.khois .netr td{padding:0 10px 10px 44px}.khois tr:has(+.netr)>td{border-bottom:0}
+.neto{display:flex;align-items:center;gap:12px;border:1px dashed var(--c1);border-radius:9px;background:var(--n1);padding:7px 10px;font-size:12px;flex-wrap:wrap}.neto.du{border-color:var(--line);background:var(--soft);color:var(--mut)}
+.neto button{border:0;border-radius:7px;padding:7px 13px;font-weight:700;font-size:13px;background:#dc9a35;color:#1d1405}.neto button:disabled{background:light-dark(#cfe3d6,#1c4a2d);color:light-dark(#4c6a57,#86a892);cursor:default}
+.ngu{background:var(--n1);border-top:1px solid var(--line);padding:10px 12px;font-size:12px;line-height:1.6}
+.ngu .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:5px}.ngu .chips b{font-size:14px;margin-right:4px}
+.ngu .chips button{border:1px solid var(--c1);background:none;border-radius:20px;padding:4px 13px;font-size:12px;font-weight:600;min-height:30px}.ngu .chips button.on{background:#dc9a35;border-color:#dc9a35;color:#1d1405;font-weight:800}
+.ngu .gy{color:light-dark(#8a5a12,#d8b27a)}.ngu .gy button{border:0;background:none;padding:0;text-decoration:underline;color:inherit}
+.ngu .hinh{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:light-dark(#fff,#17110b);border-radius:9px;padding:10px 12px;margin-top:8px}.ngu .hinh svg{height:180px;max-width:100%;flex:none}.ngu .hinh div{flex:1;min-width:210px}
+.ngu .hinh p{margin:0 0 5px}.ngu .hinh small{color:light-dark(#8a5a12,#d8b27a);display:block}
+.ngu input{width:64px;border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:var(--card)}
+.canhng{color:light-dark(#b42318,#ff8a75);font-weight:700;margin:5px 0 0}
 table{width:100%;border-collapse:collapse}
 th{font-size:11px;color:var(--mut);text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);font-weight:600;position:sticky;top:0;background:var(--card);z-index:1}
 td{padding:6px 5px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -140,7 +165,7 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
 .timvl ul{list-style:none;margin:0;padding:4px 0;overflow:auto}.timvl li{padding:6px 10px;font-size:13px;cursor:pointer;display:flex;gap:7px;align-items:center}
 .timvl li.on{background:var(--gl);color:var(--gt);font-weight:600}.timvl li.chon{font-weight:700}.timvl .rong{padding:8px 10px;color:var(--mut);font-size:13px}
 .nm input{width:100%;border:1px solid var(--o);border-radius:6px;padding:3px 6px;font-size:13px;font-weight:600;background:var(--card)}
-@media(max-width:1000px){#v2 .grid,#v2 #qr2{grid-template-columns:1fr}.tbl{max-height:none}}
+@media(max-width:1000px){#v2 .grid,#v2 #qr2{grid-template-columns:1fr}#v2 #bien2>.card:first-child{position:static}}
 </style>
 <section class="view" id="v2">
   <div class="grid" id="bien2">
@@ -148,25 +173,24 @@ select.g-noi{border-color:var(--o);background:var(--ol)}select.g-in{border-color
       <h2>Tấm biển <span class="mut" id="dims" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h2>
       <p class="bnote" id="bienNote" hidden></p><div class="btabs" id="bienTabs" hidden></div>
       <div class="stage"><canvas id="cv" width="900" height="600"></canvas></div>
-      <div class="legend"><span><i style="background:var(--o)"></i>Đang chọn</span><span><i style="background:var(--g)"></i>Chi tiết app tách được</span><span>Bấm vào chi tiết để chọn · giữ Shift chọn nhiều</span></div>
+      <div class="legend"><span><i style="background:var(--o)"></i>Đang chọn</span><span><i style="background:var(--g)"></i>Chi tiết app tách được</span><span>Bấm vào chi tiết để chọn · giữ Shift chọn nhiều</span><span>Bấm tiêu đề khối bên phải → khung này tô sáng đúng lớp đó</span></div>
       <div class="info">
-        <div class="box">Vật liệu nền<select id="nenMat"></select></div>
+        <select id="nenMat" hidden aria-hidden="true"></select>
         <div class="box">Viền biển<select id="plateSel"></select></div>
         <div class="box" id="khoanBox">Lỗ vít<b id="loLbl"></b></div>
-        <div class="box" id="ranhBox" hidden>Rãnh dây nguồn (đế)<select id="ranhSel"></select></div>
+        <div class="box" id="ranhBox" hidden>Khoét đế cho nguồn<select id="ranhSel"></select></div>
       </div>
     </div>
     <div class="card">
-      <h2>Gán nhóm cho từng chi tiết</h2>
+      <h2>Gán nhóm theo lớp</h2>
       <div class="bulk">Đã chọn <b id="nSel">0</b> →
-        <select id="bNhom"><option value="">Nhóm…</option></select>
+        <select id="bNhom"><option value="">Lớp…</option></select>
         <select id="bMat"><option value="">Vật liệu…</option></select>
         <select id="bDem"><option value="">Đệm…</option></select>
         <button class="btn2" id="bApply">Áp dụng</button><button class="btn2" id="bMerge" title="Gộp các chi tiết đang chọn thành 1">Gộp</button><button class="btn2" id="bSplit" title="Tách chi tiết đang chọn thành từng mảng rời (chi tiết đã gộp thì trả lại như cũ)">Tách</button><button class="btn2" id="bPlate" title="Lấy viền ngoài chi tiết đang chọn làm viền biển">Đặt làm viền biển</button>
       </div>
-      <p class="note" id="note2"></p><div class="tbl"><table><thead><tr><th>#</th><th>Chi tiết</th><th>Nhóm</th><th>Vật liệu</th><th>Đệm·chân</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <p class="note" id="note2"></p><div id="tb" class="khois"></div>
       <div class="xkrow"><b>Xếp phôi laser</b><select class="xk" aria-label="Kiểu xếp phôi laser"><option value="cach">Cách nhau 1mm</option><option value="trung">Trùng cạnh – cắt chung, xoá cạnh thừa</option></select><small class="mut xkn"></small></div>
-      <div class="vrow netrow" id="bNetRow" hidden><button class="btn2 netbtn">✨ Làm nét ảnh</button><small class="mut netmsg"></small></div>
       <div class="act"><button class="btn2" id="reset">Về mặc định theo loại biển</button><button class="btn" id="go" style="flex:1">Xuất file →</button></div>
     </div>
   </div>
@@ -374,6 +398,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 <script type="module">
 {
 const R = await import("./app/rules.js").catch(() => null);
+const N = await import("./app/nguon.js").catch(() => null);
 const AU = await import("./app/auth.js");
 const QY = await import("./app/quyen.js");
 const $ = (s) => document.querySelector(s);
@@ -390,7 +415,10 @@ let kho = store.get("bt_kho", DEF_KHO);
 let loai = store.get("bt_loai", "trung_inox");
 let renaming = null;
 let ranhList = store.get("bt_ranh", R ? R.DEFAULT_RANH : []);
-let ranhChon = store.get("bt_ranhChon", 0);
+let ranhChon = store.get("bt_ranhChon", -2); // -2 = bộ ốp nguồn · -1 = không khoét · ≥ 0 = rãnh theo mẫu DXF riêng
+if (!store.get("bt_nguonV1", false)) { ranhChon = -2; store.set("bt_nguonV1", true); store.set("bt_ranhChon", ranhChon); } // 24/12/2026: đế LED chuyển sang bộ ốp nguồn (không cắt chữ U nữa)
+let matLop = {}, ngSt = [], ngGui = [], netDang = null; // vật liệu lớp tự sinh · bộ nguồn thợ chọn từng biển · bản đã chốt gửi đi xuất · chi tiết đang làm nét
+let toKhoi = 0, dongKhoi = new Set(), moNhom = new Set(); // khối đang tô sáng · khối đang thu gọn · nhóm con đang mở hết
 let A = null, els = [], sel = new Set(), img = null, view = { s: 1, ox: 0, oy: 0 }, fileName = "", built = null;
 
 // ---------- worker ----------
@@ -402,11 +430,13 @@ worker.onmessage = (ev) => {
   if (m.type === "prog") { const p = progEl(progTarget); p.box.classList.add("on"); p.bar.style.width = Math.round(m.p * 100) + "%"; p.msg.textContent = m.msg; }
   else if (m.type === "error") { const e = $("#err" + (progTarget === 3 ? 3 : 1)); e.style.display = "block"; e.textContent = "Lỗi: " + m.msg; progEl(progTarget).box.classList.remove("on"); }
   else if (m.type === "analysis") onAnalysis(m);
-  else if (m.type === "assign") { for (const a of m.els) Object.assign(els.find((e) => e.id === a.id) || {}, a); A.nenMat = m.nenMat; fillMatOptions(); renderAll(); }
+  else if (m.type === "assign") { for (const a of m.els) Object.assign(els.find((e) => e.id === a.id) || {}, a); A.nenMat = m.nenMat; matLop = {}; ngSt = []; ngGui = []; fillMatOptions(); renderAll(); }
   else if (m.type === "built") onBuilt(m);
   else if (m.type === "note") note2(m.msg);
   else if (m.type === "lamNet") onLamNet(m);
-  else if (m.type === "netAuto") { daNet = { lam: m.lam, bo: m.bo, loiAI: m.loiAI }; if (A && !A.vay && !A.qr) renderNet("#bNetRow", { nImg: A.nAnh }); }
+  else if (m.type === "netAuto") { daNet = { lam: m.lam, bo: m.bo, loiAI: m.loiAI }; ganAnh(m.els); }
+  else if (m.type === "netTick") { if (netDang) { netDang.msg = m.msg; const t = document.querySelector(`[data-netmsg="${m.id}"]`); if (t) t.textContent = m.msg; } }
+  else if (m.type === "netEl") { netDang = null; if (m.loiAI) note2("Máy không mở được AI làm nét: " + m.loiAI); if (m.png) { const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = URL.createObjectURL(m.png); } ganAnh(m.els); }
   else if (m.type === "file") saveBlob(m.name, m.blob);
   else if (m.type === "allFiles") onAllFiles(m);
 };
@@ -436,7 +466,7 @@ async function openFile(f) {
   openBytes();
 }
 let lastBytes = null, daNet = null; // daNet: kết quả làm nét logo của file đang mở
-function openBytes() { const bytes = lastBytes.slice(0); progTarget = 1; qrPick = {}; worker.postMessage({ type: "open", bytes, loai, kho, S, vay: vayOpt, qr: qrSend(), fileName }, [bytes]); }
+function openBytes() { matLop = {}; ngSt = []; ngGui = []; netDang = null; toKhoi = 0; moNhom = new Set(); const bytes = lastBytes.slice(0); progTarget = 1; qrPick = {}; worker.postMessage({ type: "open", bytes, loai, kho, S, vay: vayOpt, qr: qrSend(), fileName }, [bytes]); }
 
 // ---------- bước 2 ----------
 function onAnalysis(m) {
@@ -446,7 +476,6 @@ function onAnalysis(m) {
   if (m.vay) { $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`; renderVay(m); go(2); return; }
   const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = URL.createObjectURL(m.png);
   $("#dims").textContent = `· ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm · ${els.length} chi tiết${m.nAnh ? ` · ${m.nAnh} ảnh in màu` : ""} · đã bỏ ${m.nImg} ảnh hiệu ứng`;
-  renderNet("#bNetRow", { nImg: m.nAnh });
   $("#plateSel").innerHTML = (m.plateIdx < 0 ? `<option value="-1" selected>Tự chọn · ${(m.PB[2] - m.PB[0]).toFixed(0)} × ${(m.PB[3] - m.PB[1]).toFixed(0)} mm</option>` : "") + m.plateCands.map((c, i) => `<option value="${i}"${i === m.plateIdx ? " selected" : ""}>${c.w.toFixed(0)} × ${c.h.toFixed(0)} mm</option>`).join("");
   $("#donLbl").textContent = `${$("#ma").value} · ${fileName}`;
   renderBien(m);
@@ -511,7 +540,7 @@ const netMsg = (r) => (r.lam.length ? `✔ Đã làm nét ${r.lam.length} ảnh:
 function renderNet(id, m) { // nút làm nét ảnh: hiện khi file có ảnh
   const row = $(id); row.hidden = !m.nImg && !daNet;
   const bt = row.querySelector(".netbtn"); bt.disabled = !!daNet; bt.textContent = daNet ? "✔ Đã làm nét ảnh" : "✨ Làm nét ảnh";
-  row.querySelector(".netmsg").textContent = daNet ? netMsg(daNet) : id === "#bNetRow" ? `File có ${m.nImg} ảnh. Bấm Xuất file là app tự làm nét ảnh mờ (logo, hình vẽ, chibi…), giữ nguyên nhóm đã gán; ảnh đã đủ nét, mã QR giữ nguyên.` : `File có ${m.nImg} ảnh. Bấm để làm nét ảnh mờ trước khi ra file in (logo, hình vẽ, chibi…). Ảnh đã đủ nét, mã QR giữ nguyên.`;
+  row.querySelector(".netmsg").textContent = daNet ? netMsg(daNet) : `File có ${m.nImg} ảnh. Bấm để làm nét ảnh mờ trước khi ra file in (logo, hình vẽ, chibi…). Ảnh đã đủ nét, mã QR giữ nguyên.`;
 }
 for (const b of document.querySelectorAll(".netbtn")) b.onclick = () => { if (!A) return; b.disabled = true; progTarget = 1; worker.postMessage({ type: "lamNet" }); };
 function onLamNet(m) {
@@ -531,9 +560,9 @@ $("#vDay").onchange = () => setVay({ day: $("#vDay").value });
 $("#vGo").onclick = () => $("#go").onclick();
 $("#bienTabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-b]"); if (!b || !A || +b.dataset.b === A.cur) return;
-  progTarget = 1; worker.postMessage({ type: "bien", idx: +b.dataset.b, assign: assignAll(), nenMat: $("#nenMat").value });
+  toKhoi = 0; progTarget = 1; worker.postMessage({ type: "bien", idx: +b.dataset.b, assign: assignAll(), nenMat: $("#nenMat").value });
 });
-$("#plateSel").onchange = (e) => { if (+e.target.value < 0) return; progTarget = 1; worker.postMessage({ type: "plate", idx: +e.target.value, loai, kho, S }); };
+$("#plateSel").onchange = (e) => { if (+e.target.value < 0) return; ngSt[A.cur || 0] = {}; progTarget = 1; worker.postMessage({ type: "plate", idx: +e.target.value, loai, kho, S }); };
 // tấm vật liệu đã nhập trong Kho của app Quản lý (mica/alu/inox) — lưu lại trên máy để dùng cả khi mất mạng
 let khoTam = store.get("bt_khoTam", []);
 async function taiKhoTam() {
@@ -547,13 +576,13 @@ function matOpts() { return R ? R.matList(kho, loai, khoTam) : []; }
 function fillMatOptions() {
   if (!R) return;
   $("#nenMat").innerHTML = R.nenList(khoTam).map((x) => `<option${A && A.nenMat === x ? " selected" : ""}>${esc(x)}</option>`).join("");
-  $("#bNhom").innerHTML = `<option value="">Nhóm…</option>` + NHOM.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+  $("#bNhom").innerHTML = `<option value="">Lớp…</option>` + NHOM.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
   $("#bMat").innerHTML = `<option value="">Vật liệu…</option>` + matOpts().map((x) => `<option>${esc(x)}</option>`).join("");
   $("#bDem").innerHTML = `<option value="">Đệm…</option>` + demOpts().map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
   khoanLbl();
   $("#ranhBox").hidden = loai !== "led";
-  if (ranhChon >= ranhList.length) ranhChon = ranhList.length ? 0 : -1;
-  $("#ranhSel").innerHTML = ranhList.map((r, i) => `<option value="${i}"${i === ranhChon ? " selected" : ""}>${esc(r.ten)} · ${r.w}×${r.h}mm</option>`).join("") + `<option value="-1"${ranhChon < 0 ? " selected" : ""}>Không khoét rãnh</option>`;
+  if (ranhChon >= ranhList.length) ranhChon = -2;
+  $("#ranhSel").innerHTML = `<option value="-2"${ranhChon === -2 ? " selected" : ""}>Khe luồn dây theo bộ ốp nguồn</option>` + ranhList.map((r, i) => `<option value="${i}"${i === ranhChon ? " selected" : ""}>${esc(r.ten)} · ${r.w}×${r.h}mm</option>`).join("") + `<option value="-1"${ranhChon === -1 ? " selected" : ""}>Không khoét rãnh</option>`;
 }
 // ô "Lỗ vít": có chi tiết gán "Lỗ khoan" thì khoan đúng các vị trí đó, không thì 4 lỗ góc
 function khoanLbl() {
@@ -562,11 +591,10 @@ function khoanLbl() {
   $("#khoanBox").innerHTML = loai === "re" ? `Lỗ vít<label style="margin:4px 0 0;color:var(--ink);font-size:13px"><input type="checkbox" id="kk"${S.khongKhoan ? " checked" : ""}> Dán băng dính, không khoan</label>` : `Lỗ vít<b>4 × Ø${LO} · cách 2 mép góc ${S.loCachMep}mm</b>`;
   const kk = $("#kk"); if (kk) kk.onchange = () => { S.khongKhoan = kk.checked; store.set("bt_set", S); };
 }
-$("#ranhSel").onchange = (e) => { ranhChon = +e.target.value; store.set("bt_ranhChon", ranhChon); };
-$("#nenMat").onchange = (e) => { if (A) A.nenMat = e.target.value; };
+$("#ranhSel").onchange = (e) => { ranhChon = +e.target.value; store.set("bt_ranhChon", ranhChon); if (A) renderAll(); };
 const demOpts = () => [["", "—"], ["3", "3mm"], ["5", "5mm"], ["3+5", "3+5mm"], ["3+3", "3+3mm"]];
 function khoHas(mat) { return kho.some((k) => mat.startsWith(k.ten + " ")); }
-function renderAll() { renderTable(); draw(); khoanLbl(); }
+function renderAll() { tinhNguon(); renderTable(); draw(); khoanLbl(); }
 // ô vật liệu 1 chi tiết; chi tiết có màu phụ bên trong (vd lá cờ đỏ + sao vàng) có thêm lựa chọn khảm
 const tenMat = (x) => { const k = R && R.tachKham(x); return k ? `Khảm: ${k[0]} thủng + ${k[1]} ghép vào` : x; };
 function matCell(e, mo) {
@@ -581,25 +609,162 @@ function loCell(e) {
   const LO = loai === "re" ? S.loRe : S.loTrung, d = +e.loD > 0 ? +e.loD : LO, ds = [...new Set([3, 5, 10, d])].sort((a, b) => a - b);
   return `<select data-f="loD" aria-label="Đường kính lỗ khoan">${ds.map((x) => `<option value="${x}"${x === d ? " selected" : ""}>Ø${x}mm</option>`).join("")}<option value="tuy">Tùy chỉnh…</option></select>`;
 }
-function renderTable() {
-  const mo = matOpts();
-  $("#tb").innerHTML = els.map((e) => {
-    const isOn = e.nhom === "noi" || e.nhom === "panel";
-    const kname = e.kind === "text" ? (e.isNumber ? "số nhà" : "chữ") : e.kind === "panel" ? "tấm nền phụ" : e.kind === "screw" ? "trang trí mockup" : e.kind === "anh" ? "ảnh in màu" : e.multi ? "hình nhiều màu" : "hình";
-    return `<tr data-id="${e.id}" class="${sel.has(e.id) ? "sel" : ""}${e.nhom === "bo" ? " off" : ""}">
+// ---------- 3 khối lớp ----------
+// khối + nhóm con của 1 chi tiết: 1 đế (lỗ khoan) · 2 lót/đệm/viền (tấm nền phụ) · 3 mặt (cat = cắt mica màu, uv = in màu, bo = bỏ qua)
+const khoiCua = (e) => (e.nhom === "lo" ? [1, "lo"] : e.nhom === "panel" ? [2, "panel"] : e.nhom === "bo" ? [3, "bo"] : e.nhom === "in" || /in UV/.test(e.mat) ? [3, "uv"] : [3, "cat"]);
+const coDem = (e) => (e.nhom === "noi" || e.nhom === "panel") && loai !== "re" && e.dem;
+const soDem = (k) => els.filter((e) => coDem(e) && e.dem.split("+").includes(k)).length;
+// các lớp app tự sinh: [khối, ký hiệu, tên, mô tả, tên lớp, khoá vật liệu]
+function lopTuSinh() {
+  const kt = `${(A.PB[2] - A.PB[0]).toFixed(0)} × ${(A.PB[3] - A.PB[1]).toFixed(0)} mm`, lo = R.loKhoan(els, A.PB, loai, S);
+  const loT = !lo.length ? "không khoan" : lo[0].id == null ? `4 lỗ Ø${lo[0].d} cách 2 mép góc ${S.loCachMep}mm` : `${lo.length} lỗ theo vị trí đánh dấu`;
+  if (loai === "re") return [[1, "Đ", "Đế biển (nền)", `${kt} · ${loT}`, "Đế", "nen"]];
+  const ds = [[1, "Đ", "Đế biển", `${kt} · ${loT}`, "Đế", "de"]];
+  if (loai === "led") ds.push([2, "V", "Viền khung rỗng", `bản ${S.vienLED}mm chạy quanh mép`, "Viền", "vien"], [2, "L", "Dẫn đèn", "nguyên tấm theo viền", "Lót", "danden"]);
+  else ds.push([2, "L", "Lót giữa", "nguyên tấm theo viền", "Lót", "lot"]);
+  ds.push([2, "N", "Nền biển", loai === "trung_alu" ? "nguyên tấm, khoét chỗ tấm nền phụ" : "cắt thủng dưới chi tiết · giữ lõi 1mm", "Nền", "nen"]);
+  const xe = loai === "led" || loai === "trung_inox" ? " · xẻ khớp cầu giữ lõi" : "";
+  for (const k of ["3", "5"]) if (soDem(k)) ds.push([2, k, `Đệm / chân ${k}mm`, `${soDem(k)} chi tiết${xe}`, "Đệm", "dem" + k]);
+  return ds;
+}
+const matCua = (k) => (k === "nen" ? $("#nenMat").value : R.lopMat(loai, S2(), k));
+const S2 = () => ({ ...S, matLop });
+function hangLop([, kh, ten, mt, lop, k]) {
+  const cur = matCua(k), day = k.startsWith("dem") ? k.slice(3) + "mm" : "";
+  const ds = k === "nen" ? [...$("#nenMat").options].map((o) => o.value) : [...new Set([cur, "Mica trắng sữa 2mm", "Mica trắng sữa 3mm", "Mica trắng sữa 5mm", "Mica cháo 3mm", "Mica cháo 5mm", "Mica trong 2mm", "Mica trong 3mm", "Mica trong 5mm", ...matOpts().filter((x) => !/in UV|^Khảm|^Alu|^INOX/.test(x))])].filter((x) => x === cur || !day || x.endsWith(" " + day));
+  return `<tr class="tu"><td><span class="num lp">${kh}</span></td><td class="nm">${ten}<small>${mt}</small>${kh === "Đ" ? canhLo() : ""}</td><td><span class="lopn">${lop}</span></td><td><select data-lop="${k}" aria-label="Vật liệu ${esc(ten)}">${ds.map((x) => `<option${x === cur ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></td><td>${day ? '<span class="tusinh">tự sinh</span>' : '<span class="mut">—</span>'}</td></tr>`;
+}
+// biển viền uốn lượn: lỗ góc tự động có thể rơi ra ngoài / cắn mép đế → báo thợ đánh dấu đúng vị trí ốc
+function canhLo() {
+  if (!A.plateRings) return ""; const hong = R.loKhoan(els, A.PB, loai, S).filter((l) => { for (let i = 0; i < 16; i++) { const t = (i * Math.PI) / 8, q = l.d / 2 + 1; if (!inside(A.plateRings, l.x + q * Math.cos(t), l.y + q * Math.sin(t))) return true; } return false; }).length;
+  return hong ? `<div class="canhvl">⚠ ${hong} lỗ vít nằm ngoài hoặc cắn mép đế – chọn các con ốc trong thiết kế rồi đổi Lớp thành “Lỗ khoan”</div>` : "";
+}
+function hangCT(e, mo) {
+  const isOn = e.nhom === "noi" || e.nhom === "panel";
+  const kname = e.kind === "text" ? (e.isNumber ? "số nhà" : "chữ") : e.kind === "panel" ? "tấm nền phụ" : e.kind === "screw" ? "trang trí mockup" : e.kind === "anh" ? "ảnh in màu" : e.multi ? "hình nhiều màu" : "hình";
+  return `<tr data-id="${e.id}" class="${sel.has(e.id) ? "sel" : ""}${e.nhom === "bo" ? " off" : ""}">
       <td><span class="num">${e.id}</span></td>
       <td class="nm">${renaming === e.id ? `<input data-rn="${e.id}" value="${esc(e.name)}" aria-label="Tên chi tiết">` : `${esc(e.name)}<button class="rn" data-rn-btn="${e.id}" title="Đổi tên" aria-label="Đổi tên">✎</button>`}<small><span class="sw" style="background:${e.rgb}"></span>${kname} · ${Math.round(e.a)} mm²</small></td>
-      <td><select data-f="nhom" class="g-${e.nhom}">${NHOM.map(([k, t]) => `<option value="${k}"${k === e.nhom ? " selected" : ""}>${t}</option>`).join("")}</select></td>
+      <td><select data-f="nhom" class="g-${e.nhom}" aria-label="Lớp">${NHOM.map(([k, t]) => `<option value="${k}"${k === e.nhom ? " selected" : ""}>${t}</option>`).join("")}</select></td>
       <td>${isOn ? matCell(e, mo) : e.nhom === "lo" ? '<span class="mut" style="font-size:12px">Khoan tại tâm chi tiết</span>' : e.nhom === "in" ? '<span class="mut" style="font-size:12px">Màu + lót trắng</span>' : '<span class="mut">—</span>'}</td>
-      <td>${e.nhom === "lo" ? loCell(e) : isOn && loai !== "re" ? `<select data-f="dem">${demOpts().map(([k, t]) => `<option value="${k}"${k === e.dem ? " selected" : ""}>${t}</option>`).join("")}</select>` : '<span class="mut">—</span>'}</td></tr>`;
-  }).join("");
+      <td>${e.nhom === "lo" ? loCell(e) : isOn && loai !== "re" ? `<select data-f="dem" aria-label="Đệm, chân">${demOpts().map(([k, t]) => `<option value="${k}"${k === e.dem ? " selected" : ""}>${t}</option>`).join("")}</select>` : '<span class="mut">—</span>'}</td></tr>`;
+}
+// ô "Làm nét ảnh" ngay dưới từng hình in màu — chỉ làm nét ảnh của chi tiết đó
+function hangNet(e) {
+  const a = e.anh, dang = netDang && netDang.id === e.id; let bam = false, t;
+  if (dang) t = netDang.msg || "Đang mở AI làm nét ảnh (lần đầu tải khoảng 30MB)…";
+  else if (!a) t = "✓ Đã đủ nét (vector) · không cần xử lý";
+  else if (a.moi) t = `✓ Đã làm nét ${a.dpi} → ${a.moi} dpi · viền cắt giữ nguyên`;
+  else if (a.dpi >= 200) t = `✓ Đã đủ nét (${a.dpi} dpi) · không cần xử lý`;
+  else if (a.ly && !/cần AI/.test(a.ly)) t = `Ảnh gốc ${a.dpi} dpi · ${a.ly}`;
+  else { bam = !netDang; t = `Ảnh gốc ${a.dpi} dpi → ${a.dich} dpi · mờ khi in · bấm để làm nét, giữ nguyên viền cắt${a.ly ? " (lần trước máy chưa mở được AI)" : ""}`; }
+  return `<tr class="netr"><td colspan="5"><div class="neto${bam || dang ? "" : " du"}"><button data-net="${e.id}"${bam ? "" : " disabled"}>✨ Làm nét ảnh</button><span data-netmsg="${e.id}">${t}</span></div></td></tr>`;
+}
+const bang = (h) => (h ? `<table><colgroup><col class="a"><col><col class="c"><col class="d"><col class="e"></colgroup><tbody>${h}</tbody></table>` : "");
+const HIEN = 4; // danh sách dài: hiện 4 dòng đầu
+function nhomCon(key, ds, mo, hang) {
+  const het = moNhom.has(key) || ds.length <= HIEN + 1, xem = het ? ds : ds.slice(0, HIEN), an = ds.slice(HIEN), canh = an.filter((e) => e.phu && e.phu[0] && e.mat && !/in UV|^Khảm/.test(tenMat(e.mat))).length; // dòng bị ẩn mà có cảnh báo mất màu thì vẫn phải báo
+  return bang(xem.map((e) => hang(e, mo)).join("")) + (ds.length > HIEN + 1 ? `<button class="them" data-mo="${key}">${het ? "− Thu gọn danh sách ▴" : `+ ${an.length} chi tiết khác (${esc([...new Set(an.map((e) => e.name))].slice(0, 6).join(" · "))}${an.length > 6 ? "…" : ""}) ▾${canh ? ` · ⚠ ${canh} chi tiết cần xem lại vật liệu` : ""}`}</button>` : "");
+}
+function renderTable() {
+  const mo = matOpts(), lop = lopTuSinh(), nh = (k) => els.filter((e) => khoiCua(e)[1] === k), lo = nh("lo"), panel = nh("panel"), cat = nh("cat"), uv = nh("uv").sort((a, b) => !!b.anh - !!a.anh), bo = nh("bo");
+  const tu = (k) => lop.filter((l) => l[0] === k), khoi = (k, ten, mt, than, phai = "") => `<section class="khoi k${k}${toKhoi === k ? " to" : ""}${dongKhoi.has(k) ? " gon" : ""}" data-khoi="${k}"><div class="kh"><button class="kt" data-to="${k}" aria-pressed="${toKhoi === k}" title="Tô sáng lớp này trên khung xem trước"><i>${k}</i><b>${ten}</b><small>· ${mt}</small></button><button class="kx" data-gon="${k}" aria-expanded="${!dongKhoi.has(k)}" aria-label="Thu gọn hoặc mở ${ten}">${phai}<span>▾</span></button></div>${dongKhoi.has(k) ? "" : than}</section>`;
+  const vatCat = cat.every((e) => /^Mica|^Khảm/.test(e.mat)) ? "CẮT MICA MÀU" : "CẮT MÀU (MICA · ALU · INOX)";
+  const nl = loai === "led";
+  let h = khoi(1, "LỚP ĐẾ", `${1 + lo.length} chi tiết${lo.length ? " (có lỗ khoan)" : ""}${nl && ng ? " + bộ ốp nguồn" : ""}`, bang(tu(1).map(hangLop).join("") + lo.map((e) => hangCT(e, mo)).join("")) + (nl ? oNguon() : ""));
+  if (tu(2).length || panel.length) h += khoi(2, "LỚP LÓT · ĐỆM · VIỀN GIỮA", `${tu(2).length + panel.length} lớp · app tự sinh từ lớp 1 và 3`, bang(tu(2).map(hangLop).join("") + panel.map((e) => hangCT(e, mo)).join("")));
+  h += khoi(3, "LỚP MẶT &amp; KÝ TỰ", `${cat.length + uv.length} chi tiết`,
+    (cat.length ? `<div class="nhomc">${vatCat} · ${cat.length}</div>${nhomCon("cat", cat, mo, hangCT)}` : "") +
+    (uv.length ? `<div class="nhomc uv">IN MÀU UV · ${uv.length}</div>${nhomCon("uv", uv, mo, (e, m) => hangCT(e, m) + hangNet(e))}` : "") +
+    (bo.length ? `<div class="nhomc bo">BỎ QUA · ${bo.length}</div>${moNhom.has("bo") ? bang(bo.map((e) => hangCT(e, mo)).join("")) : ""}<button class="them" data-mo="bo">${moNhom.has("bo") ? "− Thu gọn ▴" : `+ ${esc(bo.map((e) => e.name).slice(0, 5).join(" · "))} ▾`}</button>` : ""), loai === "re" ? "" : "Đệm·chân ");
+  $("#tb").innerHTML = h;
   $("#nSel").textContent = sel.size;
+}
+function bamKhoi(t) { // các nút trong khối; trả true nếu đã xử lý
+  const b = t.closest("button"); if (!b) return false; const d = b.dataset;
+  if (d.to) { toKhoi = toKhoi === +d.to ? 0 : +d.to; renderAll(); return true; }
+  if (d.gon) { const k = +d.gon; dongKhoi.has(k) ? dongKhoi.delete(k) : dongKhoi.add(k); renderTable(); return true; }
+  if (d.mo) { moNhom.has(d.mo) ? moNhom.delete(d.mo) : moNhom.add(d.mo); renderTable(); return true; }
+  if (d.net) { netDang = { id: +d.net, msg: "" }; note2(); renderTable(); worker.postMessage({ type: "netEl", id: +d.net, assign: assignAll() }); return true; }
+  if (d.bo) { ranhChon = -2; store.set("bt_ranhChon", ranhChon); ngSt[A.cur || 0] = { bo: d.bo }; fillMatOptions(); renderAll(); return true; }
+  if (d.ngtu) { const c = ngSt[A.cur || 0]; delete c.x; delete c.y; renderAll(); return true; }
+  return false;
+}
+function doiLop(t) { // đổi vật liệu lớp tự sinh / chiều cao thanh ốp
+  if (t.dataset.ngcao) { const c = (ngSt[A.cur || 0] = ngSt[A.cur || 0] || {}), v = parseFloat(String(t.value).replace(",", ".")); c.cao = v >= 10 && v <= 100 ? v : undefined; }
+  else if (t.dataset.lop === "nen") { $("#nenMat").value = t.value; A.nenMat = t.value; }
+  else matLop[t.dataset.lop] = t.value;
+  renderAll();
+}
+function ganAnh(ds) { for (const a of ds || []) { const e = els.find((x) => x.id === a.id); if (e) e.anh = a.anh; } if (A && !A.vay && !A.qr) renderTable(); }
+
+// ---------- bộ ốp nguồn LED ----------
+let ng = null, ngM = null, ngKhoa = "", ngKeo = null; // bộ đang chốt · mặt bằng đã dựng · dấu nhận biết khi nào phải dựng lại · đang kéo khung
+function tinhNguon() {
+  ng = null; if (!A || !N || loai !== "led" || ranhChon !== -2 || !A.plateRings) return;
+  const lo = R.loKhoan(els, A.PB, loai, S), i = A.cur || 0, k = JSON.stringify([A.PB, lo, els.filter(R.canSang).map((e) => [e.id, Math.round(e.a)])]);
+  if (k !== ngKhoa || !ngM) { ngM = N.matBang(A.plateRings, els.filter(R.canSang).map((e) => e.rings), lo, A.PB); ngKhoa = k; }
+  ng = N.chot(ngM, ngSt[i]); ngGui[i] = { bo: ng.k, cao: ng.cao, x: ng.x, y: ng.y };
+}
+const so1 = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
+function oNguon() {
+  const w = A.PB[2] - A.PB[0], h = A.PB[3] - A.PB[1], gy = N.goiY(w, h), ten = (k) => N.BO[k].ten;
+  const chips = `<div class="chips"><b>⚡ Nguồn LED</b>${N.KEYS.map((k) => `<button data-bo="${k}" class="${ng && ng.k === k ? "on" : ""}" aria-pressed="${!!(ng && ng.k === k)}">${ten(k)}</button>`).join("")}</div>`;
+  if (!ng) return `<div class="ngu">${chips}<div class="gy">${ranhChon === -1 ? "Đang chọn không khoét đế cho nguồn." : `Đang khoét đế theo mẫu "${esc((ranhList[ranhChon] || {}).ten || "")}".`} Bấm 1 bộ ở trên để dùng bộ ốp nguồn.</div></div>`;
+  const c = N.chiTiet(ng.k, ng.cao), [tx, ty] = N.tamKhe(ng.k, ng.x, ng.y);
+  return `<div class="ngu">${chips}
+    <div class="gy">Gợi ý <b>${ten(gy.bo)}</b> vì biển ${w.toFixed(0)}×${h.toFixed(0)} mm ${gy.vi}${gy.ngoai ? " — thợ xem lại" : ""} · thợ bấm chọn bộ khác nếu cần</div>
+    <div class="gy">Vị trí: ${ng.tuDong ? "app tự đặt phía trên biển, né vùng chi tiết cần sáng mạnh · kéo khung vàng bên trái để dời" : `thợ đã dời · <button data-ngtu="1">về vị trí tự động</button>`} · tâm khe dây cách mép trái ${so1(tx - A.PB[0])}mm, mép trên ${so1(ty - A.PB[1])}mm</div>
+    ${ng.canh.map((t) => `<p class="canhng">⚠ ${esc(t)}</p>`).join("")}
+    <div class="hinh">${hinhNguon(c)}<div>
+      <p><b>Tấm ốp mặt trên</b> · mica trắng sữa 2mm · ${so1(c.op.w)}×${so1(c.op.h)} · 2 lỗ Ø2<small>Đường uốn nét đứt layer UON · mép uốn ${so1(c.cao)} = chiều cao thanh</small></p>
+      <p><b>Thanh ngang ${c.thanh[0].dai}×${so1(c.cao)} ×1 · thanh dọc ${so1(c.cao)}×${c.thanh[1].dai} ×2</b> · mica trắng sữa 5mm</p>
+      <p><b>Khe luồn dây ${c.khe[2]}×${c.khe[3]}</b> · cắt thủng trên đế</p>
+      <p>Chiều cao thanh <input type="number" data-ngcao="1" min="10" max="100" step="1" value="${c.cao}" aria-label="Chiều cao thanh ốp (mm)"> mm</p></div></div></div>`;
+}
+// hình nhỏ các chi tiết sẽ cắt, đúng tỉ lệ (riêng miếng đế chỉ minh hoạ)
+function hinhNguon(c) {
+  const { op, thanh, cao, khe } = c, g = 0.09 * op.h, f = 0.062 * op.h, x1 = op.w + g * 1.6, d = thanh[1].dai, wB = Math.max(thanh[0].dai, 2 * cao + g / 2), x2 = x1 + wB + g, wD = khe[2] * 1.7, W = x2 + wD, H = Math.max(op.h, cao + g / 2 + d), nt = `fill="none" vector-effect="non-scaling-stroke"`;
+  const o = (x, y, w, h, m = "currentColor") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" stroke="${m}" ${nt}/>`, cam = "#e08a2a", xanh = "#5b93d6", yD = H * 0.35;
+  return `<svg viewBox="-2 ${-f * 1.5} ${W + 4} ${H + f * 1.5 + 3}" role="img" aria-label="Tấm ốp, 3 thanh ốp và khe luồn dây">${o(0, 0, op.w, op.h)}<path d="M0 ${cao}H${op.w}" stroke="${cam}" stroke-dasharray="5 4" ${nt}/><text x="0" y="${-f * 0.45}" font-size="${f}" fill="${cam}">uốn ${so1(cao)}</text>${op.lo.map(([x, y]) => `<circle cx="${x - op.x0}" cy="${y - op.y0}" r="${Math.max(1, op.h / 110)}" stroke="currentColor" ${nt}/>`).join("")}${o(x1, 0, thanh[0].dai, cao)}${o(x1, cao + g / 2, cao, d)}${o(x1 + cao + g / 2, cao + g / 2, cao, d)}${o(x2, yD, wD, wD * 0.65, xanh)}${o(x2 + (wD - khe[2]) / 2, yD + wD * 0.14, khe[2], khe[3], xanh)}<text x="${x2}" y="${yD + wD * 0.65 + f * 1.3}" font-size="${f}" fill="${xanh}">khe ${khe[2]}×${khe[3]} đế</text></svg>`;
+}
+function veKhungNguon(P, s) { // khung nét đứt màu vàng, kéo để dời
+  const x = ngKeo && ngKeo.di ? ngKeo.x : ng.x, y = ngKeo && ngKeo.di ? ngKeo.y : ng.y, f = N.khung(ng.k, x, y), loi = !N.xet(ngM, ng.k, x, y).ok, e = N.BO[ng.k].khe;
+  const [a, b] = P(f[0], f[1]), w = (f[2] - f[0]) * s, h = (f[3] - f[1]) * s, mau = loi ? "#ff5a4d" : "#ffc93c";
+  cx.save(); cx.fillStyle = loi ? "rgba(255,90,77,.2)" : "rgba(255,201,60,.2)"; cx.fillRect(a, b, w, h); cx.strokeStyle = mau; cx.lineWidth = 2; cx.setLineDash([7, 5]); cx.strokeRect(a, b, w, h); cx.setLineDash([]);
+  const [ka, kb2] = P(x + e[0], y + e[1]); cx.fillStyle = "rgba(20,14,4,.75)"; cx.fillRect(ka, kb2, e[2] * s, e[3] * s); cx.lineWidth = 1.2; cx.strokeRect(ka, kb2, e[2] * s, e[3] * s);
+  const t1 = `⚡ NGUỒN ${N.BO[ng.k].ten}`, t2 = loi ? "không vừa · dời lại" : "hộp ốp · kéo để dời"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.font = "700 12px Be Vietnam Pro,system-ui";
+  const tw = Math.max(cx.measureText(t1).width, cx.measureText(t2).width) + 16, mx = a + w / 2, my = b + h / 2; cx.fillStyle = "rgba(24,17,5,.88)"; cx.beginPath(); cx.roundRect(mx - tw / 2, my - 20, tw, 40, 7); cx.fill();
+  cx.fillStyle = mau; cx.fillText(t1, mx, my - 8); cx.fillText(t2, mx, my + 9); cx.restore();
+}
+function toLop(P, W, H) { // làm tối cả khung, chỉ để sáng + tô màu đúng lớp đang chọn
+  const duong = (ds) => { const p = new Path2D(); for (const r of ds) { r.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? p.lineTo(a, b) : p.moveTo(a, b); }); p.closePath(); } return p; };
+  const de = duong(A.plateRings || []), hien = (p, nen, vien) => { cx.save(); cx.clip(p, "evenodd"); if (img) cx.drawImage(img, 0, 0, W, H); cx.fillStyle = nen; cx.fillRect(0, 0, W, H); cx.restore(); cx.lineWidth = 2.5; cx.strokeStyle = vien; cx.stroke(p); };
+  cx.fillStyle = "rgba(8,12,10,.72)"; cx.fillRect(0, 0, W, H);
+  if (toKhoi === 1) { hien(de, "rgba(224,150,50,.45)", "#f0a63c"); for (const l of R.loKhoan(els, A.PB, loai, S)) { const [a, b] = P(l.x, l.y); cx.beginPath(); cx.arc(a, b, Math.max(3, (l.d / 2) * view.s), 0, 7); cx.fillStyle = "#1a1206"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "#ffd28a"; cx.stroke(); } }
+  else if (toKhoi === 2) { cx.fillStyle = "rgba(70,140,235,.28)"; cx.fill(de, "evenodd"); cx.lineWidth = loai === "led" ? 2 * S.vienLED * view.s : 3; cx.save(); cx.clip(de, "evenodd"); cx.strokeStyle = "rgba(70,140,235,.55)"; cx.stroke(de); cx.restore(); cx.lineWidth = 2.5; cx.strokeStyle = "#5ea2f5"; cx.stroke(de);
+    for (const e of els) if (e.nhom === "panel" || coDem(e)) hien(duong(e.rings), "rgba(70,140,235,.55)", "#9cc6ff"); }
+  else for (const e of els) if (e.nhom === "noi" || e.nhom === "in") hien(duong(e.rings), "rgba(40,190,100,.12)", "#4fe08c");
+}
+{ // kéo khung nguồn trên khung xem trước
+  const toa = (ev) => { const r = $("#cv").getBoundingClientRect(); return [(ev.clientX - r.left) / view.s + view.ox, (ev.clientY - r.top) / view.s + view.oy]; };
+  const trong = (x, y) => { if (!ng) return false; const f = N.khung(ng.k, ng.x, ng.y); return x >= f[0] && x <= f[2] && y >= f[1] && y <= f[3]; };
+  $("#cv").addEventListener("pointerdown", (ev) => { ngKeo = null; const [x, y] = toa(ev); if (ev.button === 0 && !ev.shiftKey && trong(x, y)) ngKeo = { x0: x, y0: y, gx: ng.x, gy: ng.y, x: ng.x, y: ng.y, pid: ev.pointerId }; });
+  $("#cv").addEventListener("pointermove", (ev) => {
+    const [x, y] = toa(ev); if (!ngKeo || ngKeo.xong) { $("#cv").style.cursor = trong(x, y) ? "move" : ""; return; }
+    if (!ngKeo.di && Math.hypot(x - ngKeo.x0, y - ngKeo.y0) * view.s < 5) return; // nhích dưới 5px vẫn là bấm chọn chi tiết
+    if (!ngKeo.di) { ngKeo.di = true; try { $("#cv").setPointerCapture(ngKeo.pid); } catch {} }
+    ngKeo.x = ngKeo.gx + x - ngKeo.x0; ngKeo.y = ngKeo.gy + y - ngKeo.y0; draw();
+  });
+  const tha = () => { if (!ngKeo || ngKeo.xong) return; if (!ngKeo.di) { ngKeo = null; return; }
+    const i = A.cur || 0, v = N.hutVe(ngM, ng.k, ngKeo.x, ngKeo.y); ngSt[i] = { ...(ngSt[i] || {}), bo: ng.k, x: v.x, y: v.y }; ngKeo = { xong: true }; renderAll(); };
+  $("#cv").addEventListener("pointerup", tha); $("#cv").addEventListener("pointercancel", () => { ngKeo = null; draw(); });
 }
 function endRename(inp, save) { const e = els.find((x) => x.id === +inp.dataset.rn); if (save && e && inp.value.trim()) e.name = inp.value.trim().slice(0, 80); renaming = null; renderTable(); }
 $("#tb").addEventListener("keydown", (ev) => { const t = ev.target; if (!t.dataset || !t.dataset.rn) return; if (ev.key === "Enter") endRename(t, true); else if (ev.key === "Escape") endRename(t, false); });
 $("#tb").addEventListener("focusout", (ev) => { const t = ev.target; if (t.dataset && t.dataset.rn && renaming === +t.dataset.rn) endRename(t, true); });
 $("#tb").onchange = (ev) => {
-  const t = ev.target; if (t.dataset.rn) return; const id = +t.closest("tr").dataset.id, e = els.find((x) => x.id === id), f = t.dataset.f;
+  const t = ev.target; if (t.dataset.rn) return; if (t.dataset.lop || t.dataset.ngcao) return doiLop(t); const id = +t.closest("tr").dataset.id, e = els.find((x) => x.id === id), f = t.dataset.f;
   if (f === "loD" && t.value === "tuy") { const v = parseFloat(String(prompt("Đường kính lỗ khoan (mm):", e.loD || "") || "").replace(",", ".")); if (v > 0 && v <= 100) e.loD = String(v); renderAll(); return; }
   e[f] = t.value;
   if (f === "nhom" && (t.value === "noi" || t.value === "panel") && !e.mat) e.mat = matOpts()[0];
@@ -607,14 +772,14 @@ $("#tb").onchange = (ev) => {
 };
 $("#tb").onclick = (ev) => {
   const rb = ev.target.closest("[data-rn-btn]"); if (rb) { renaming = +rb.dataset.rnBtn; renderTable(); const i = document.querySelector(`[data-rn="${renaming}"]`); i && (i.focus(), i.select()); return; }
-  if (ev.target.closest("select,input")) return; const tr = ev.target.closest("tr"); if (!tr) return; toggle(+tr.dataset.id, ev.shiftKey || ev.ctrlKey || ev.metaKey); };
-function toggle(id, multi) { if (!multi) { const had = sel.has(id) && sel.size === 1; sel.clear(); if (!had) sel.add(id); } else sel.has(id) ? sel.delete(id) : sel.add(id); renderAll(); const tr = document.querySelector(`tr[data-id="${id}"]`); tr && tr.scrollIntoView({ block: "nearest" }); }
+  if (bamKhoi(ev.target)) return; if (ev.target.closest("select,input")) return; const tr = ev.target.closest("tr[data-id]"); if (!tr) return; toggle(+tr.dataset.id, ev.shiftKey || ev.ctrlKey || ev.metaKey); };
+function toggle(id, multi) { const el = els.find((e) => e.id === id), kh = el && khoiCua(el); if (!multi) { const had = sel.has(id) && sel.size === 1; sel.clear(); if (!had) sel.add(id); } else sel.has(id) ? sel.delete(id) : sel.add(id); if (el && sel.has(id)) { dongKhoi.delete(kh[0]); if (kh[1] === "bo" || !document.querySelector(`tr[data-id="${id}"]`)) moNhom.add(kh[1]); } renderAll(); const tr = document.querySelector(`tr[data-id="${id}"]`); tr && tr.scrollIntoView({ block: "nearest" }); }
 $("#bApply").onclick = () => { const n = $("#bNhom").value, m = $("#bMat").value, d = $("#bDem").value; for (const e of els) if (sel.has(e.id)) { if (n) e.nhom = n; if (m) e.mat = m; if ($("#bDem").selectedIndex > 0) e.dem = d; if ((e.nhom === "noi" || e.nhom === "panel") && !e.mat) e.mat = matOpts()[0]; } renderAll(); };
 const assignAll = () => els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, name: e.name }));
 const note2 = (t) => { $("#note2").textContent = t || ""; };
 $("#bMerge").onclick = () => { if (sel.size < 2) return note2("Chọn từ 2 chi tiết trở lên để gộp (giữ Shift khi bấm)."); note2(); progTarget = 1; worker.postMessage({ type: "merge", ids: [...sel], assign: assignAll() }); };
 $("#bSplit").onclick = () => { if (!sel.size) return note2("Chọn chi tiết cần tách trước."); note2(); progTarget = 1; worker.postMessage({ type: "split", ids: [...sel], assign: assignAll() }); };
-$("#bPlate").onclick = () => { if (sel.size !== 1) return note2("Chọn đúng 1 chi tiết để đặt làm viền biển."); note2(); progTarget = 1; worker.postMessage({ type: "plateEl", id: [...sel][0], assign: assignAll(), loai, kho, S }); };
+$("#bPlate").onclick = () => { if (sel.size !== 1) return note2("Chọn đúng 1 chi tiết để đặt làm viền biển."); note2(); ngSt[A.cur || 0] = {}; progTarget = 1; worker.postMessage({ type: "plateEl", id: [...sel][0], assign: assignAll(), loai, kho, S }); };
 $("#reset").onclick = () => worker.postMessage({ type: "defaults", loai, kho, S });
 
 // vẽ biển + khung chi tiết
@@ -628,12 +793,14 @@ function draw() {
   view = { s, ox: V[0] - 4, oy: V[1] - 4 };
   if (img) cx.drawImage(img, 0, 0, box, H * s);
   const P = (x, y) => [(x - view.ox) * s, (y - view.oy) * s];
+  if (toKhoi) toLop(P, box, H * s);
   for (const e of els) {
     const on = sel.has(e.id);
     cx.beginPath(); for (const r of e.rings) r.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? cx.lineTo(a, b) : cx.moveTo(a, b); });
     cx.closePath(); cx.lineWidth = on ? 2.5 : 1.2; cx.strokeStyle = e.nhom === "bo" ? "rgba(120,120,120,.6)" : on ? "#e8741c" : "#106030"; cx.stroke();
     if (on) { cx.fillStyle = "rgba(232,116,28,.18)"; cx.fill("evenodd"); }
   }
+  if (ng) veKhungNguon(P, s);
   if (R && els.some((e) => e.nhom === "lo")) for (const l of R.loKhoan(els, A.PB, loai, S)) { // vị trí khoan: vòng đỏ đúng Ø + dấu chữ thập ở tâm
     const r = (l.d / 2) * s, [a, b] = P(l.x, l.y);
     cx.beginPath(); cx.arc(a, b, Math.max(r, 2), 0, 7); cx.fillStyle = "rgba(221,51,51,.25)"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "#d33"; cx.stroke();
@@ -645,6 +812,7 @@ function draw() {
 }
 const inside = (rings, x, y) => { let c = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 cv.onclick = (ev) => {
+  if (ngKeo && ngKeo.xong) { ngKeo = null; return; } // vừa kéo khung nguồn, không phải bấm chọn
   const rc = cv.getBoundingClientRect(), x = (ev.clientX - rc.left) / view.s + view.ox, y = (ev.clientY - rc.top) / view.s + view.oy;
   const hits = els.filter((e) => x >= e.b[0] - 1 && x <= e.b[2] + 1 && y >= e.b[1] - 1 && y <= e.b[3] + 1).sort((a, b) => a.a - b.a);
   const hit = hits.find((e) => inside(e.rings, x, y)) || hits[0];
@@ -656,8 +824,8 @@ new ResizeObserver(() => draw()).observe(cv.parentElement);
 $("#go").onclick = () => {
   if (!A) return;
   go(3); built = null; $("#dl").disabled = true; $("#send").disabled = true; $("#sheets").innerHTML = ""; $("#files").innerHTML = ""; $("#psx").innerHTML = ""; $("#phieu").textContent = "—"; $("#err3").style.display = "none"; progTarget = 3;
-  const SB = Object.assign({}, S, { ranhMau: loai === "led" && ranhChon >= 0 ? ranhList[ranhChon] : null });
-  worker.postMessage({ type: "build", loai, kho, S: SB, kh: $("#kh").value.trim(), ngay: fmt(new Date().toISOString()), ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll(), net: !!(A.nAnh && !daNet) });
+  const SB = Object.assign({}, S, { matLop: { ...matLop }, ranhMau: loai !== "led" || ranhChon === -1 ? null : ranhChon >= 0 ? ranhList[ranhChon] : undefined }); // không có ranhMau = bộ ốp nguồn
+  worker.postMessage({ type: "build", loai, kho, S: SB, kh: $("#kh").value.trim(), ngay: fmt(new Date().toISOString()), ma: $("#ma").value.trim() || "DON", nenMat: $("#nenMat").value, assign: assignAll(), nguon: loai === "led" ? (A.bien || [0]).map((_, i) => ngGui[i] || ngSt[i] || null) : [], net: !!(A.nAnh && !daNet) });
 };
 function onBuilt(m) {
   progEl(3).box.classList.remove("on"); built = m;
@@ -1204,13 +1372,13 @@ $("#ranhFile").onchange = async (e) => {
 };
 $("#khoAdd").onclick = () => { kho.push({ ten: "Mica màu mới", hex: "#3366cc" }); renderSet(); };
 $("#params").oninput = (e) => { const k = e.target.dataset.k; if (k) S[k] = parseFloat(e.target.value) || 0; };
-$("#setReset").onclick = () => { Object.assign(S, DEF_SET); kho = JSON.parse(JSON.stringify(DEF_KHO)); ranhList = JSON.parse(JSON.stringify(R.DEFAULT_RANH)); ranhChon = 0; renderSet(); };
+$("#setReset").onclick = () => { Object.assign(S, DEF_SET); kho = JSON.parse(JSON.stringify(DEF_KHO)); ranhList = JSON.parse(JSON.stringify(R.DEFAULT_RANH)); ranhChon = -2; renderSet(); };
 $("#setClose").onclick = () => { store.set("bt_set", S); store.set("bt_kho", kho); store.set("bt_ranh", ranhList); store.set("bt_ranhChon", ranhChon); $("#dlg").close(); fillMatOptions(); renderAll(); renderXK(); };
 fillMatOptions();
 }
 // Ô chọn vật liệu: bấm vào là gõ để tìm (gõ không dấu cũng được), ↑↓ + Enter để chọn, Esc để đóng
 if (matchMedia("(pointer:fine)").matches) {
-  const CHON = 'select[data-f="mat"],#bMat,#nenMat';
+  const CHON = 'select[data-f="mat"],select[data-lop],#bMat';
   const bo = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
   const ht = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let pop = null;

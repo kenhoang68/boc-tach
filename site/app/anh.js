@@ -35,7 +35,7 @@ export function veAnh(mupdf, cap, idx, box, res) {
     clipImageMask(im, ctm) { if (trongMask) return; kep.push(true); draw.clipImageMask(im, ctm); },
     popClip() { if (trongMask) return; if (kep.pop()) draw.popClip(); },
     beginMask() { trongMask++; }, endMask() { trongMask--; if (!trongMask) kep.push(false); }, // mặt nạ mờ của nhóm: bỏ, popClip tương ứng cũng bỏ
-    fillImage(im, ctm, alpha) { const k = dem++; if (k === idx && !trongMask) draw.fillImage(im, ctm, 1); },
+    fillImage(im, ctm, alpha) { if (trongMask) return; const k = dem++; if (k === idx) draw.fillImage(im, ctm, 1); },
   });
   for (const pg of cap.pages) { if (pg.box[0] > box[2] || pg.box[2] < box[0]) continue; pg.page.run(dev, pg.M); }
   dev.close(); draw.close();

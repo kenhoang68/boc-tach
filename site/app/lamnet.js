@@ -184,7 +184,14 @@ const laQR = (t, w, h) => Math.abs(w - h) <= 2 && t.pal.length <= 2 && t.pal.eve
 // images: cap.images (khung mm + số điểm ảnh) để tính dpi thật.
 // ai: { chay } (AI phóng ảnh) — không có thì chỉ làm được logo phẳng. onTick(tỉ lệ, chữ) báo tiến độ.
 // Trả { bytes, lam: [{w,h,S,dpi,cach}], bo: [{w,h,ly}] }
-export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000, ai = null, onTick = null, chiAnhThat = false } = {}) {
+// dấu nhận dạng 1 ảnh trong PDF (cỡ + điểm ảnh lấy mẫu): để biết ảnh trên biển là đối tượng ảnh nào trong file
+export function dauAnh(img) {
+  const w = img.getWidth(), h = img.getHeight(); let x = 2166136261;
+  try { const px = img.toPixmap().getPixels(), n = px.length, b = Math.max(1, Math.floor(n / 40009)); for (let i = 0; i < n; i += b) x = Math.imul(x ^ px[i], 16777619) >>> 0; } catch (e) {}
+  return `${w}x${h}:${x}`;
+}
+// chi(dấu): chỉ làm các ảnh được chọn · sau(dấu, { dpi } | { ly }): báo kết quả từng ảnh
+export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000, ai = null, onTick = null, chiAnhThat = false, chi = null, sau = null } = {}) {
   const pdf = doc.asPDF ? doc.asPDF() : doc;
   if (!pdf || !pdf.findPage) throw new Error("File không phải PDF/AI, không làm nét được");
   const dpiOf = (w, h) => { let d = Infinity; for (const b of images) if (b.px && b.px[0] === w && b.px[1] === h) d = Math.min(d, (w / (b[2] - b[0])) * 25.4); return d; };
@@ -208,8 +215,10 @@ export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000
     const img = pdf.loadImage(ref); if (img.getImageMask()) continue;
     const w = img.getWidth(), h = img.getHeight(), dpi = dpiOf(w, h), S = Math.min(4, Math.floor(pxMax / Math.max(w, h)));
     if (chiAnhThat && !that(w, h)) continue; // biển số: ảnh hiệu ứng mockup không in → không cần làm nét
-    if (dpi >= dpiMax) { bo.push({ w, h, ly: "đã đủ nét" }); continue; }
-    if (S < 2) { bo.push({ w, h, ly: "ảnh quá lớn" }); continue; }
+    const dau = chi || sau ? dauAnh(img) : ""; if (chi && !chi(dau)) continue;
+    const thoi = (ly) => { bo.push({ w, h, ly }); if (sau) sau(dau, { ly }); };
+    if (dpi >= dpiMax) { thoi("đã đủ nét"); continue; }
+    if (S < 2) { thoi("ảnh quá lớn"); continue; }
     let pm = img.toPixmap();
     if (pm.getColorSpace() && pm.getColorSpace().getNumberOfComponents() !== 3) pm = pm.convertToColorSpace(mupdf.ColorSpace.DeviceRGB, false);
     const n = pm.getNumberOfComponents(), st = pm.getStride(), src = pm.getPixels(), rgba = new Uint8ClampedArray(w * h * 4);
@@ -221,7 +230,7 @@ export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgba[(y * w + x) * 4 + 3] = mx[y * ms + x * mn]; }
     } catch (e) {}
     const t = laLogo(rgba, w, h);
-    if (t.ok && laQR(t, w, h)) { bo.push({ w, h, ly: "mã QR giữ nguyên" }); continue; }
+    if (t.ok && laQR(t, w, h)) { thoi("mã QR giữ nguyên"); continue; }
     let r, cach;
     const tick = onTick ? (p) => onTick((i + p) / ds.length, `Đang làm nét ảnh ${i + 1}/${ds.length} (${w}×${h}px)…`) : null;
     if (ai) {
@@ -230,14 +239,14 @@ export async function lamNetPdf(mupdf, doc, images, { dpiMax = 200, pxMax = 4000
       if (t.ok) donMau(r, t.pal);
       cach = t.ok ? "logo" : "ai";
     } else if (t.ok) { r = lamNet(rgba, w, h, { S, pal: t.pal }); cach = "logo"; }
-    else { bo.push({ w, h, ly: "hình nhiều màu cần AI" }); continue; }
+    else { thoi("hình nhiều màu cần AI"); continue; }
     const np = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, [0, 0, r.w, r.h], false), dst = np.getPixels(), ns = np.getStride();
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const o = y * ns + x * 3, s = (y * r.w + x) * 4; dst[o] = r.rgba[s]; dst[o + 1] = r.rgba[s + 1]; dst[o + 2] = r.rgba[s + 2]; }
     const nref = pdf.addImage(new mupdf.Image(np)), old = ref.resolve(), nd = nref.resolve();
     for (const k of ["SMask", "Mask"]) { const v = old.get(k); if (v && !v.isNull()) nd.put(k, v); } // mặt nạ trong suốt giữ nguyên (PDF tự co giãn)
     for (const [xo, k] of cho) xo.put(k, nref);
-    lam.push({ w, h, S, dpi: Math.round(dpi * S), cach });
+    lam.push({ w, h, S, dpi: Math.round(dpi * S), cach }); if (sau) sau(dau, { S });
   }
-  const bytes = lam.length ? pdf.saveToBuffer("compress").asUint8Array().slice() : null;
+  const bytes = lam.length && !chi && !sau ? pdf.saveToBuffer("compress").asUint8Array().slice() : null;
   return { bytes, lam, bo };
 }

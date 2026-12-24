@@ -2,6 +2,7 @@
 import * as G from "./geom.js";
 import { xep, xepCat } from "./xep.js";
 import * as O from "./out.js";
+import * as N from "./nguon.js";
 
 export const DEFAULT_KHO = [
   { ten: "Mica đen", hex: "#000000" }, { ten: "Mica đỏ", hex: "#e8101c" }, { ten: "Mica vàng", hex: "#ffe600" },
@@ -398,6 +399,25 @@ export function moTaLo(ls, S) {
   return `${ls.length} lỗ khoan theo vị trí đánh dấu: ${Object.entries(dem).map(([d, n]) => `${n} × Ø${d}`).join(", ")} (tâm chi tiết #${[...new Set(ls.map((l) => l.id))].join(", #")})`;
 }
 
+// ---- vật liệu các lớp app tự sinh (đế, viền/lót, dẫn đèn, đệm) — thợ đổi được từng lớp qua S.matLop ----
+export const LOP_MAT = {
+  led: { de: "Mica trắng sữa 2mm", vien: "Mica cháo 3mm", danden: "Mica cháo 3mm", dem3: "Mica cháo 3mm", dem5: "Mica cháo 5mm" },
+  trung: { de: "Mica trắng sữa 2mm", lot: "Mica trong 3mm", dem3: "Mica trong 3mm", dem5: "Mica trong 5mm" },
+};
+export function lopMat(loai, S, k) { return (S && S.matLop && S.matLop[k]) || (loai === "led" ? LOP_MAT.led : LOP_MAT.trung)[k]; }
+const ringsMM = (g) => g.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC]));
+// vùng phía trước cần sáng mạnh (nền cắt thủng, chi tiết nổi có chân sáng): bộ ốp nguồn né những chỗ này
+export const canSang = (e) => e.nhom === "noi" || e.nhom === "panel";
+export function chotNguon(A, loL) { return N.chot(N.matBang(ringsMM(A.plate), A.els.filter(canSang).map((e) => ringsMM(e.g)), loL, A.PB), A.nguon); }
+const so1 = (v) => (Math.round(v * 10) / 10).toString().replace(".", ",");
+export function moTaNguon(n, PB) { // các dòng ghi trong phiếu sản xuất
+  const c = N.chiTiet(n.k, n.cao), [tx, ty] = N.tamKhe(n.k, n.x, n.y);
+  return [`Bộ ốp nguồn LED ${N.BO[n.k].ten}: tấm ốp ${so1(c.op.w)}×${so1(c.op.h)}mm (${N.MAT_OP}, 2 lỗ Ø2) · thanh ngang ${c.thanh[0].dai}×${so1(c.cao)} ×1 + thanh dọc ${c.thanh[1].dai}×${so1(c.cao)} ×2 (${N.MAT_THANH})`,
+    `Vị trí nguồn: tâm khe luồn dây ${c.khe[2]}×${c.khe[3]} cách mép trái đế ${so1(tx - PB[0])}mm, cách mép trên đế ${so1(ty - PB[1])}mm (nhìn từ mặt trước)`,
+    `Mép uốn tấm ốp cao ${so1(c.cao)}mm = chiều cao thanh; uốn nhiệt theo nét đứt layer UON, không cắt`,
+    ...n.canh.map((t) => `CẢNH BÁO: ${t}`)];
+}
+
 export async function build(A, loai, kho, S, maDon, onProg = () => {}) {
   return buildNhieu([{ A, qty: 1 }], loai, kho, S, maDon, onProg);
 }
@@ -429,11 +449,20 @@ function bocBien(A, loai, S, tag) {
   // ---- chi tiết nổi (mặt) ----
   const phoi = []; // {mat, ma, g}
   const lop = [];
-  if (loai === "trung_alu" || loai === "trung_inox") { lop.push(["L1-DE", "Đế", "Mica trắng sữa 2mm", base], ["L2-LOT", "Lót giữa", "Mica trong 3mm", base]); }
-  let ranhNote = "";
+  if (loai === "trung_alu" || loai === "trung_inox") { lop.push(["L1-DE", "Đế", lopMat(loai, S, "de"), base], ["L2-LOT", "Lót giữa", lopMat(loai, S, "lot"), base]); }
+  let ranhNote = "", nguon = null;
   if (loai === "led") {
     let de = base, ten = "Đế (không khoét rãnh dây nguồn)";
-    const mau = S.ranhMau === undefined ? DEFAULT_RANH[0] : S.ranhMau; // null = không khoét
+    const mau = S.ranhMau; // không có = dùng bộ ốp nguồn; null = không khoét gì; có mẫu = khoét rãnh theo mẫu DXF riêng
+    if (mau === undefined) {
+      nguon = chotNguon(A, loL);
+      const c = N.chiTiet(nguon.k, nguon.cao), [kx, ky, kw, kh] = c.khe, { x: gx, y: gy } = nguon;
+      de = G.diff(base, G.rect(gx + kx, gy + ky, gx + kx + kw, gy + ky + kh)); ten = `Đế có khe luồn dây ${kw}×${kh}`;
+      const ds = moTaNguon(nguon, PB); ranhNote = ds[0]; notes.push(...ds);
+      // tấm ốp mặt trên: lỗ Ø2 cắt, đường uốn đi kèm (layer UON). Thanh ốp cắt rời. Hình chữ U không cắt.
+      phoi.push({ mat: N.MAT_OP, ma: `${tag}NGUON-TAMOP`, g: G.diff(G.rect(c.op.x0, c.op.y0, c.op.x1, c.op.y1), G.union(...c.op.lo.map(([x, y]) => G.circle(x, y, N.D_LO / 2)))), uon: [[c.op.x0, c.op.uon], [c.op.x1, c.op.uon]] });
+      for (const t of c.thanh) for (let i = 0; i < t.sl; i++) phoi.push({ mat: N.MAT_THANH, ma: `${tag}NGUON-${t.ten}${t.sl > 1 ? i + 1 : ""}`, g: G.rect(0, 0, t.dai, c.cao) });
+    }
     if (mau && mau.rings && mau.rings.length) {
       const cx = (PB[0] + PB[2]) / 2, cy = (PB[1] + PB[3]) / 2;
       const rg = G.union(...mau.rings.map((r) => G.fromRings([r.map(([x, y]) => [x + cx, y + cy])])));
@@ -444,7 +473,7 @@ function bocBien(A, loai, S, tag) {
       if (va > 0.01) ranhNote += " — CẢNH BÁO: rãnh chạm lỗ vít";
       notes.push(ranhNote);
     }
-    lop.push(["L1-DE", ten, "Mica trắng sữa 2mm", de], ["L2-VIEN", `Khung viền rỗng ${S.vienLED}mm`, "Mica cháo 3mm", G.diff(base, G.offset(plate, -S.vienLED, "miter"))], ["L3-DANDEN", "Dẫn đèn", "Mica cháo 3mm", base]); }
+    lop.push(["L1-DE", ten, lopMat(loai, S, "de"), de], ["L2-VIEN", `Khung viền rỗng ${S.vienLED}mm`, lopMat(loai, S, "vien"), G.diff(base, G.offset(plate, -S.vienLED, "miter"))], ["L3-DANDEN", "Dẫn đèn", lopMat(loai, S, "danden"), base]); }
   lop.push(["NEN", "Nền", nenMat, nen]);
   for (const [ma, , mat, g] of lop) phoi.push({ mat, ma: tag + ma, g });
   const prints = []; // {ten, piece, items, opts}
@@ -471,7 +500,7 @@ function bocBien(A, loai, S, tag) {
     if (matChinh.includes("+ in UV")) prints.push({ ten: `${tag}CT${e.id}_${slug(e.name)}`, mat: matChinh.replace(" + in UV", ""), piece: g, items: e.parts, opts: { vungIn: G.offset(g, -S.thuMau), vungTrang: G.offset(g, -S.thuMau - S.thuTrang) } });
     // đệm / chân
     if (e.dem) {
-      const layers = loai === "led" ? { "3": ["Mica cháo 3mm"], "5": ["Mica cháo 5mm"], "3+5": ["Mica cháo 3mm", "Mica cháo 5mm"], "3+3": ["Mica cháo 3mm", "Mica cháo 3mm"] }[e.dem] : { "3": ["Mica trong 3mm"], "5": ["Mica trong 5mm"], "3+5": ["Mica trong 3mm", "Mica trong 5mm"], "3+3": ["Mica trong 3mm", "Mica trong 3mm"] }[e.dem];
+      const m3 = lopMat(loai, S, "dem3"), m5 = lopMat(loai, S, "dem5"), layers = { "3": [m3], "5": [m5], "3+5": [m3, m5], "3+3": [m3, m3] }[e.dem];
       const pc = cau[e.parent] || [];
       (layers || []).forEach((m, k) => { let dg = e.gc; if (k === 0 && pc.length) dg = G.diff(dg, G.offset(G.union(...pc), 0.2, "miter")); phoi.push({ mat: m, ma: `${tag}CHAN${k + 1}-CT${e.id}`, g: dg }); });
     }
@@ -488,7 +517,7 @@ function bocBien(A, loai, S, tag) {
     const lines = lineEls.map((e) => ({ g: G.diff(e.gc, G.offset(e.gc, -S.netDinhVi, "miter")) }));
     prints.push({ ten: `${t.ten}_in-len-tam`, mat: t.mat, piece: t.piece, items, opts: { vungIn, vungTrang: ins.length ? G.offset(vungIn, -S.thuTrang) : [], lines } });
   }
-  return { phoi, prints, notes, holes, loL, LO, nen, thung, ranhNote, nenMat };
+  return { phoi, prints, notes, holes, loL, LO, nen, thung, ranhNote, nenMat, nguon };
 }
 // Gộp file in UV: các phôi in cùng vật liệu + độ dày (kể cả biển SL ×n) xếp lên 1 khung in theo hàng,
 // cách nhau khe in, khổ ngang ≤ khổ bàn in → 1 file viền đen định vị + 1 file màu cho cả nhóm.
@@ -519,6 +548,16 @@ export function gopIn(ps, S) {
   return out;
 }
 
+// phôi sau khi xếp = phôi gốc xoay 0/90/180/270° + dời: tìm lại phép xoay (so lệch hình nhỏ nhất) để đưa đường uốn theo
+export function dichDuong(goc, dat, duong) {
+  const d = G.bounds(dat); let nhat = null;
+  for (const q of [0, 90, 180, 270]) {
+    const g = G.rotate(goc, q, 0, 0), b = G.bounds(g), dx = d[0] - b[0], dy = d[1] - b[1], t = G.translate(g, dx, dy);
+    const lech = G.area(G.diff(t, dat)) + G.area(G.diff(dat, t));
+    if (!nhat || lech < nhat.lech - 1e-6) { const r = G.rotate([G.toPath(duong)], q, 0, 0)[0]; nhat = { lech, d: r.map((p) => [p.X / G.SC + dx, p.Y / G.SC + dy]) }; }
+  }
+  return nhat.d;
+}
 async function xuatGoi(bs, loai, S, maDon, onProg) {
   const sheets = [], nhieu = bs.length > 1, isAlu = (m) => m.startsWith("Alu");
   // phôi: biển số lượng ×n thì phôi nhân n lần
@@ -530,9 +569,9 @@ async function xuatGoi(bs, loai, S, maDon, onProg) {
   let done = 0; const total = mats.length + prints.length;
   for (const mat of mats) {
     const ps = phoi.filter((p) => p.mat === mat);
-    const units = []; let du = 0;
+    const units = [], uon = []; let du = 0;
     for (const p of ps) {
-      for (const u of tachCum(p.g)) units.push(u);
+      for (const u of tachCum(p.g)) { if (p.uon) uon.push({ i: units.length, duong: p.uon }); units.push(u); }
       if (mat.startsWith("Mica")) for (const q of G.polys(p.g)) if (nho(q.g, S)) { units.push(q.g, q.g); du += 2; }
     }
     const gap = isAlu(mat) ? S.gapCNC : S.gapLaser;
@@ -540,8 +579,9 @@ async function xuatGoi(bs, loai, S, maDon, onProg) {
     const { placed, khe, trung } = await xepCat(units, { kieu: isAlu(mat) ? "cach" : S.xepKieu, gap, width: S.sheetW, res: 0.8, onTick: async (i, n) => { if (i % 3 === 0) await onProg(`Xếp phôi ${mat}: ${i}/${n}`, (done + i / n) / total); } });
     const all = [].concat(...placed); const b = G.bounds(all);
     const fn = `${nhomOf(mat)}/${maDon}_${mat.replace(/\s+/g, "-").replace(/\+/g, "")}.dxf`;
-    zipFiles.push([fn, O.dxf(all, trung)]);
-    sheets.push({ mat, placed, w: b[2], h: b[3], n: units.length, du, gap, khe, gom: [...new Set(ps.map((p) => p.ma))] });
+    const net = uon.map((u) => dichDuong(units[u.i], placed[u.i], u.duong)); // đường uốn đi theo phôi đã xoay/dời khi xếp
+    zipFiles.push([fn, net.length ? O.dxfLop([{ ten: "CAT", mau: 1, g: all }, { ten: "UON", mau: 5, g: [], net }], b[3], trung) : O.dxf(all, trung)]);
+    sheets.push({ mat, uon: net, placed, w: b[2], h: b[3], n: units.length, du, gap, khe, gom: [...new Set(ps.map((p) => p.ma))] });
     done++;
   }
   for (const p of prints) {
@@ -575,6 +615,6 @@ async function xuatGoi(bs, loai, S, maDon, onProg) {
     L.push("  Cách in: in file viền đen trước -> đặt mica đã cắt khớp viền -> in file màu cùng gốc toạ độ."); }
   if (loai === "led" && !bs.every((b) => b.ranhNote)) L.push("", "LƯU Ý: đế LED không khoét rãnh dây nguồn.");
   zipFiles.push([`${maDon}_phieu-boc-tach.txt`, L.join("\r\n")]);
-  return { zipFiles, sheets, prints, phieu: L, nen: bs[0].nen, thung: bs[0].thung, bien: bs.map((b) => ({ A: b.A, qty: b.qty || 1, notes: b.notes, tag: b.tag })) };
+  return { zipFiles, sheets, prints, phieu: L, nen: bs[0].nen, thung: bs[0].thung, bien: bs.map((b) => ({ A: b.A, qty: b.qty || 1, notes: b.notes, tag: b.tag, nguon: b.nguon })) };
 }
 export const slug = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "chi-tiet";

@@ -10,7 +10,7 @@ import * as V from "./vay.js";
 import * as Q from "./qr.js";
 import * as O from "./out.js";
 import { xep, xepCat } from "./xep.js";
-import { lamNetPdf } from "./lamnet.js";
+import { lamNetPdf, dauAnh } from "./lamnet.js";
 import { moAI } from "./ai.js";
 import { timAnhThat, veAnh } from "./anh.js";
 
@@ -26,8 +26,32 @@ function simplify(g, tol = 0.15) {
   const out = self.ClipperLib.Clipper.CleanPolygons(g, tol * G.SC);
   return out.filter((p) => p.length >= 3).map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC]));
 }
+// độ nét ảnh trong 1 chi tiết: dpi gốc (thấp nhất), moi = dpi sau khi làm nét, ly = lý do giữ nguyên. Không có ảnh (vector) → null
+function netView(e) {
+  const ds = [...new Set(e.parts.filter((p) => p.anh).map((p) => p.anh.idx))].map((i) => { const b = cap.images[i]; return { px: b.px, dpi: (b.px[0] / (b[2] - b[0])) * 25.4, ...((cap.net && cap.net.get(i)) || {}) }; });
+  if (!ds.length) return null;
+  const x = ds.sort((p, q) => p.dpi * (p.S || 1) - q.dpi * (q.S || 1))[0];
+  const S = Math.min(4, Math.floor(4000 / Math.max(...x.px))); // mức phóng của lamNetPdf
+  return { dpi: Math.round(x.dpi), dich: Math.min(300, Math.round(x.dpi * S)), moi: x.S ? Math.round(x.dpi * x.S) : 0, ly: x.ly || "" };
+}
+// làm nét ngay trên file đang mở (giữ nguyên nhóm/vật liệu/viền cắt). idxs: chỉ các ảnh này; không có = mọi ảnh thật
+async function lamNetTaiCho(idxs, onTick) {
+  if (!cap.dau) { // dấu nhận dạng từng ảnh thật trên biển, theo đúng thứ tự lúc đọc file
+    cap.dau = new Map(); let i = 0, mask = 0; // ảnh trong mặt nạ mờ không tính, giống capture.js
+    const dev = new mupdf.Device({ beginMask() { mask++; }, endMask() { mask--; }, fillImage(im) { if (mask) return; const k = i++; if (cap.images[k] && cap.images[k].that) cap.dau.set(k, dauAnh(im)); } });
+    for (const pg of cap.pages) pg.page.run(dev, mupdf.Matrix.identity); dev.close();
+  }
+  cap.net = cap.net || new Map();
+  let ai = null, loiAI = "";
+  try { ai = await moAI(); } catch (e) { loiAI = String(e.message || e); }
+  const can = idxs && new Set(idxs.map((i) => cap.dau.get(i)));
+  const r = await lamNetPdf(mupdf, cap.doc, cap.images, { chiAnhThat: true, chi: can ? (d) => can.has(d) : null, ai, onTick,
+    sau: (d, kq) => { for (const [k, v] of cap.dau) if (v === d) { cap.net.set(k, kq); if (kq.S) for (const b of bien.length ? bien : [{ A }]) for (const e of b.A.els) for (const p of e.parts) if (p.anh && p.anh.idx === k) p.anh.ras = null; } } });
+  return { lam: r.lam, bo: r.bo, loiAI };
+}
+const anhEls = () => A.els.map((e) => ({ id: e.id, anh: netView(e) }));
 function elView(e) {
-  return { id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber,
+  return { anh: netView(e), id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber,
     parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
 }
 async function renderPreview() { // ảnh biển (mọi chi tiết đúng màu) để hiển thị
@@ -89,7 +113,7 @@ async function sendAnalysis() {
   const png = await renderPreview();
   if (bien[cur]) { bien[cur].A = A; bien[cur].plateIdx = store.plateIdx; }
   const bienV = bien.map((b) => ({ w: b.A.PB[2] - b.A.PB[0], h: b.A.PB[3] - b.A.PB[1], n: b.A.els.length, qty: b.qty, on: b.on }));
-  post("analysis", { bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
+  post("analysis", { plateRings: A.plate.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC])), bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
 }
 
 self.onmessage = async (ev) => {
@@ -184,6 +208,12 @@ self.onmessage = async (ev) => {
       }
       if (!nNew) { post("note", { msg: "Chi tiết đang chọn là 1 mảng liền, không tách được." }); return; }
       await sendAnalysis();
+    } else if (m.type === "netEl") { // nút "Làm nét ảnh" dưới 1 chi tiết: chỉ làm ảnh của chi tiết đó
+      applyAssign(m.assign);
+      const e = A.els.find((x) => x.id === m.id), ids = e ? [...new Set(e.parts.filter((p) => p.anh).map((p) => p.anh.idx))] : [];
+      let r = { lam: [], bo: [], loiAI: "" };
+      try { if (ids.length) r = await lamNetTaiCho(ids, async (p, msg) => { post("netTick", { id: m.id, msg }); await new Promise((z) => setTimeout(z, 0)); }); }
+      finally { post("netEl", { id: m.id, loiAI: r.loiAI, els: anhEls(), png: r.lam.length ? await renderPreview() : null }); }
     } else if (m.type === "file") { // tải 1 file lẻ từ gói vừa dựng
       const f = lastFiles && lastFiles.find(([n]) => n === m.path); if (!f) return;
       const type = /\.tif$/i.test(m.path) ? "image/tiff" : /\.dxf$/i.test(m.path) ? "application/dxf" : "text/plain;charset=utf-8";
@@ -205,15 +235,13 @@ self.onmessage = async (ev) => {
       const lam = (bien.length ? bien : [{ A, qty: 1, on: true }]).filter((b) => b.on);
       if (!lam.length) throw new Error("Chưa chọn biển nào để làm");
       for (const b of lam) b.A.nenMat = m.nenMat;
+      if (bien.length) bien.forEach((b, i) => { b.A.nguon = (m.nguon || [])[i] || null; }); // bộ ốp nguồn thợ chọn cho từng biển
       // tự làm nét ảnh mờ ngay trên file đang mở (không đọc lại file → giữ nguyên nhóm/vật liệu/lỗ khoan đã gán)
       if (m.net && !cap.daNet && lam.some((b) => b.A.els.some((e) => e.nhom !== "bo" && e.parts.some((p) => p.anh)))) {
         prog("Đang mở AI làm nét ảnh (lần đầu tải khoảng 30MB)…", 0.01);
-        let ai = null, loiAI = "";
-        try { ai = await moAI(); } catch (e) { loiAI = String(e.message || e); }
-        const r = await lamNetPdf(mupdf, cap.doc, cap.images, { chiAnhThat: true, ai, onTick: async (p, msg) => { prog(msg, 0.02 + 0.3 * p); await new Promise((z) => setTimeout(z, 0)); } });
+        const r = await lamNetTaiCho(null, async (p, msg) => { prog(msg, 0.02 + 0.3 * p); await new Promise((z) => setTimeout(z, 0)); });
         cap.daNet = true;
-        if (r.lam.length) for (const b of (bien.length ? bien : [{ A }])) for (const e of b.A.els) for (const p of e.parts) if (p.anh) p.anh.ras = null;
-        post("netAuto", { lam: r.lam, bo: r.bo, loiAI });
+        post("netAuto", { ...r, els: anhEls() });
       }
       const nhieu = lam.length > 1;
       prog("Đang vẽ ảnh in 300dpi…", 0.03);
@@ -240,7 +268,7 @@ self.onmessage = async (ev) => {
       const phieuPages = [];
       for (const [i, b] of out.bien.entries()) {
         const tag = `B${i + 1}-`;
-        phieuPages.push(await renderPhieuSX({ A: b.A, loai: m.loai, S: m.S, ma: m.ma, kh: m.kh, out, ranh, ngay: m.ngay,
+        phieuPages.push(await renderPhieuSX({ A: b.A, loai: m.loai, S: m.S, ma: m.ma, kh: m.kh, out, ranh, nguon: b.nguon, ngay: m.ngay,
           sheets: sheetPngs, prints: nhieu ? prs.filter((p) => p.ten.startsWith(tag) || (p.gom || []).some((n) => n.startsWith(tag))) : prs,
           ...(nhieu ? { notes: b.notes, bienLbl: `Biển ${i + 1}/${out.bien.length}${b.qty > 1 ? ` · SL ${b.qty}` : ""}`, tag } : {}) }));
       }
@@ -517,6 +545,7 @@ async function drawSheet(sh) {
   c.fillStyle = "#ffffff"; c.fillRect(0, 0, W, H);
   c.fillStyle = COL(sh.mat); c.strokeStyle = "#3a3a3a"; c.lineWidth = 1;
   for (const g of sh.placed) { const p = new Path2D(); for (const r of g) { r.forEach((q, i) => { const x = pad + (q.X / G.SC) * s, y = pad + (q.Y / G.SC) * s; i ? p.lineTo(x, y) : p.moveTo(x, y); }); p.closePath(); } c.fill(p, "evenodd"); c.stroke(p); }
+  if (sh.uon && sh.uon.length) { c.save(); c.strokeStyle = "#e8741c"; c.lineWidth = 2; c.setLineDash([8, 5]); for (const [a, b] of sh.uon) { c.beginPath(); c.moveTo(pad + a[0] * s, pad + a[1] * s); c.lineTo(pad + b[0] * s, pad + b[1] * s); c.stroke(); } c.restore(); } // đường uốn: không cắt
   return await cv.convertToBlob({ type: "image/png" });
 }
 post("ready", {}); // báo đã nạp xong (worker phân tích trước chờ tín hiệu này rồi mới gửi file)

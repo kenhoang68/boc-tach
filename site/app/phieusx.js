@@ -2,17 +2,18 @@
 // các bước theo máy có ô tích, thứ tự lắp lớp, lưu ý, ô ký tên. Vẽ bằng OffscreenCanvas trong Web Worker.
 import * as G from "./geom.js";
 import * as R from "./rules.js";
+import * as N from "./nguon.js";
 
 const W = 1654, M = 70, GREEN = "#106030", INK = "#17211b", MUT = "#5b6b61", LINE = "#c9d6cd", SOFT = "#eef5f0";
 const FONT = (w, px) => `${w} ${px}px "Segoe UI", "Be Vietnam Pro", Arial, sans-serif`;
 const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua", lo: "Lỗ khoan" };
 const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_INOX": "Laser fiber INOX", "04_IN_UV": "In UV", "05_CAT_FOMEX": "Cắt fomex" };
 
-function lopLap(loai, A, S, ranh) { // thứ tự lắp từ dưới lên
-  const nen = A.nenMat;
+function lopLap(loai, A, S, ranh, nguon) { // thứ tự lắp từ dưới lên
+  const nen = A.nenMat, m = (k) => { const t = R.lopMat(loai, S, k); return /^Mica/.test(t) ? "m" + t.slice(1) : t; };
   if (loai === "re") return [`Nền ${nen} (CNC cắt trước)`, "In UV lên nền (có lót trắng)", "Dán số nổi mica"];
-  if (loai === "led") return [`Đế mica trắng sữa 2mm${ranh ? ` (khoét ${ranh})` : ""}`, `Khung viền mica cháo 3mm rỗng ${S.vienLED}mm`, "Dẫn đèn mica cháo 3mm", `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"];
-  return ["Đế mica trắng sữa 2mm", "Lót mica trong 3mm", `Nền ${nen}`, "Tấm nền phụ + đệm", "Chi tiết nổi + đệm mica trong"];
+  if (loai === "led") return [...(nguon ? [`Bộ ốp nguồn ${N.BO[nguon.k].ten} phía sau đế`] : []), `Đế ${m("de")}${ranh ? ` (khoét ${ranh})` : nguon ? " (khe luồn dây)" : ""}`, `Khung viền ${m("vien")} rỗng ${S.vienLED}mm`, `Dẫn đèn ${m("danden")}`, `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"];
+  return [`Đế ${m("de")}`, `Lót ${m("lot")}`, `Nền ${nen}`, "Tấm nền phụ + đệm", "Chi tiết nổi + đệm mica trong"];
 }
 
 // cắt chữ cho vừa bề rộng
@@ -23,7 +24,7 @@ function fit(c, s, w) {
 }
 function box(c, x, y, sz) { c.lineWidth = 2.5; c.strokeStyle = INK; c.strokeRect(x, y, sz, sz); }
 
-export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, ranh, ngay, notes: notesIn = null, bienLbl = "", tag = "" }) {
+export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, ranh, nguon = null, ngay, notes: notesIn = null, bienLbl = "", tag = "" }) {
   const used = A.els.filter((e) => e.kind !== "screw" || e.nhom !== "bo");
   // ---- ước lượng chiều cao các phần ----
   const PB = A.PB, pw = PB[2] - PB[0], ph = PB[3] - PB[1];
@@ -38,7 +39,7 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
   steps.push(["Khoan/đục", loL.length ? `${R.moTaLo(loL, S)} (đã có trong file cắt)` : "Không khoan — dán băng dính"]);
   steps.push(["Lắp ráp", "Lắp lớp theo thứ tự bên dưới, dán chi tiết đúng số trên hình"]);
   steps.push(["KCS", "Kiểm tra đủ chi tiết, đúng màu, đúng chân/đệm, không bong keo"]);
-  const lop = lopLap(loai, A, S, ranh);
+  const lop = lopLap(loai, A, S, ranh, nguon);
   const notes = notesIn || out.phieu.slice(4, out.phieu.indexOf("")).filter((l) => l.trim()); // nối lõi, rãnh, cảnh báo
   // khớp đúng từng bước vẽ bên dưới (đầu 200, ảnh, bảng, bước, lắp, lưu ý, ký tên 160 + lề M)
   const rest = Math.ceil(200 + 50 + 40 + rowH * (used.length + 1) + 50 + 40 + steps.length * stH + 30 + 40 + Math.ceil(lop.length / 2) * 40 + 30 + (notes.length ? 40 + notes.length * 60 : 0) + 160 + M);
@@ -66,6 +67,13 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
     const x = ox + (e.b[0] - PB[0]) * sc, yy = oy + (e.b[1] - PB[1]) * sc, r = 19;
     c.beginPath(); c.arc(x, yy, r, 0, 7); c.fillStyle = e.nhom === "bo" ? "#8a8a8a" : GREEN; c.fill(); c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke();
     c.fillStyle = "#fff"; c.font = FONT(800, 20); c.textAlign = "center"; c.fillText(String(e.id), x, yy + 1);
+  }
+  if (nguon) { // chỗ đặt bộ ốp nguồn phía sau đế + khe luồn dây
+    const f = N.khung(nguon.k, nguon.x, nguon.y), [kx, ky, kw, kh2] = N.BO[nguon.k].khe, X = (v) => ox + (v - PB[0]) * sc, Y = (v) => oy + (v - PB[1]) * sc;
+    c.save(); c.strokeStyle = "#d97706"; c.lineWidth = 4; c.setLineDash([16, 9]); c.strokeRect(X(f[0]), Y(f[1]), (f[2] - f[0]) * sc, (f[3] - f[1]) * sc); c.setLineDash([]);
+    c.lineWidth = 3; c.strokeRect(X(nguon.x + kx), Y(nguon.y + ky), kw * sc, kh2 * sc);
+    const t = `NGUỒN ${N.BO[nguon.k].ten} (phía sau)`; c.font = FONT(800, 20); const w = c.measureText(t).width + 20, my = Y(f[3]) - 34;
+    c.fillStyle = "#d97706"; c.fillRect(X((f[0] + f[2]) / 2) - w / 2, my, w, 30); c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(t, X((f[0] + f[2]) / 2), my + 16); c.restore();
   }
   y += imgH + 50;
   // ---- bảng chi tiết ----

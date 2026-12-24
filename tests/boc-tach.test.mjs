@@ -167,7 +167,7 @@ test("Rãnh dây nguồn LED từ DXF mẫu", { skip: !has("../mau/ranh-nguon-le
   });
   if (!has("chinh.ai")) return;
   await t.test("đế LED đơn Chinh khoét rãnh giữa biển, không chạm lỗ vít", async () => {
-    const { A, out } = await run(FX("chinh.ai"), "led", "CHINH");
+    const { A, out } = await run(FX("chinh.ai"), "led", "CHINH", { S: { ...R.DEFAULT_SET, ranhMau: R.DEFAULT_RANH[0] } });
     assert.ok(out.phieu.some((l) => l === "Đế LED khoét Rãnh chuẩn (72×138mm) đặt giữa biển"), out.phieu.join("\n"));
     const de = out.sheets.find((s) => s.mat === "Mica trắng sữa 2mm");
     const g = de.placed[0], aRanh = 72 * 138 - 62 * 133 + 40 * 6;

@@ -15,11 +15,15 @@ export function dxf(g, chung = false) {
   return dxfLop([{ ten: "CAT", mau: 1, g }], G.bounds(g)[3], chung);
 }
 
-// DXF nhiều lớp: lops [{ten, mau (mã màu ACI), g}], H = chiều cao khung (mm) để lật trục Y cho mọi lớp cùng gốc
+// DXF nhiều lớp: lops [{ten, mau (mã màu ACI), g, net}], H = chiều cao khung (mm) để lật trục Y cho mọi lớp cùng gốc
+// net: [[[x,y],[x,y]]…] đường hở nét đứt (đường uốn) — chỉ để thợ nhìn, không phải đường cắt
 export function dxfLop(lops, H, chung = false) {
   const L = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "4", "0", "ENDSEC",
-    "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", String(lops.length)];
-  for (const l of lops) L.push("0", "LAYER", "2", l.ten, "70", "0", "62", String(l.mau || 7), "6", "CONTINUOUS");
+    "0", "SECTION", "2", "TABLES"];
+  if (lops.some((l) => l.net)) L.push("0", "TABLE", "2", "LTYPE", "70", "2", "0", "LTYPE", "2", "CONTINUOUS", "70", "0", "3", "Solid", "72", "65", "73", "0", "40", "0",
+    "0", "LTYPE", "2", "DASHED", "70", "0", "3", "- - - -", "72", "65", "73", "2", "40", "8", "49", "5", "49", "-3", "0", "ENDTAB"); // gạch 5mm, hở 3mm
+  L.push("0", "TABLE", "2", "LAYER", "70", String(lops.length));
+  for (const l of lops) L.push("0", "LAYER", "2", l.ten, "70", "0", "62", String(l.mau || 7), "6", l.net ? "DASHED" : "CONTINUOUS");
   L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
   const pl = (ten, pts, kin) => {
     L.push("0", "POLYLINE", "8", ten, "66", "1", "10", "0", "20", "0", "30", "0", "70", kin ? "1" : "0");
@@ -30,6 +34,7 @@ export function dxfLop(lops, H, chung = false) {
     const r = catChung(lops.flatMap((l) => l.g.map((p) => ({ p, lop: l.ten }))));
     for (const l of lops) { for (const k of r.kin) if (k.lop === l.ten) pl(l.ten, k.p, true); for (const m of r.mo) if (m.lop === l.ten) pl(l.ten, m.pts, false); }
   } else for (const l of lops) for (const p of l.g) pl(l.ten, p, true);
+  for (const l of lops) for (const [a, b] of l.net || []) L.push("0", "LINE", "8", l.ten, "6", "DASHED", "10", a[0].toFixed(3), "20", (H - a[1]).toFixed(3), "30", "0", "11", b[0].toFixed(3), "21", (H - b[1]).toFixed(3), "31", "0");
   L.push("0", "ENDSEC", "0", "EOF");
   return L.join("\r\n") + "\r\n";
 }
