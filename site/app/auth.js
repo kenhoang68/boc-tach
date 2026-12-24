@@ -72,7 +72,7 @@ export async function stDel(path) { const r = await fetch(stUrl(path), { method:
 // ---------- màn vào máy (gate) ----------
 const CSS = `.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
 .gate .gc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,100%);display:flex;flex-direction:column;gap:10px}
-.gate h1{font-size:19px;margin:0;color:var(--gt)}.gate .sub{color:var(--mut);font-size:13px;margin:0}
+.gate h1{font-size:19px;margin:0;color:var(--gt);text-align:center;text-transform:uppercase}.gate .sub{color:var(--mut);font-size:13px;margin:0}
 .gate select,.gate input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--soft);font-size:15px;min-height:44px}
 .gate input.pin{font-size:22px;letter-spacing:.4em;text-align:center}
 .gate .mgr{border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}.gate .mgr a{color:var(--mut);font-size:12.5px}
