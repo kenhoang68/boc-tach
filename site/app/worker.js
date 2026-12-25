@@ -115,7 +115,7 @@ let loaiNay = "", ghiSale = [], khoTam = []; // ghi chú sale trong file đang m
 // gán mặc định theo loại biển rồi áp vật liệu sale ghi trong file
 function macDinh(A, m) { loaiNay = m.loai; if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale) : null; }
 const mm = (g) => g.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC]));
-const deView = () => { const d = R.vienDe(A, loaiNay); return { deRings: mm(d.g), DB: d.b }; }; // viền đế ngoài cùng
+const deView = () => { const d = R.vienDe(A, loaiNay); const t = R.tamNen(A, loaiNay); return { deRings: mm(d.g), DB: d.b, nen: t && { rings: mm(t.g), b: t.b, a: t.a } }; }; // viền đế ngoài cùng
 async function sendAnalysis() {
   A.VB = G.bounds(G.union(A.plate, ...A.els.filter((e) => e.kind !== "screw").map((e) => e.g)));
   const png = await renderPreview();

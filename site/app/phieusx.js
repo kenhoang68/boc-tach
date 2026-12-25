@@ -6,7 +6,7 @@ import * as N from "./nguon.js";
 
 const W = 1654, M = 70, GREEN = "#106030", INK = "#17211b", MUT = "#5b6b61", LINE = "#c9d6cd", SOFT = "#eef5f0";
 const FONT = (w, px) => `${w} ${px}px "Segoe UI", "Be Vietnam Pro", Arial, sans-serif`;
-const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", am: "Âm bản", bo: "Bỏ qua", lo: "Lỗ khoan" };
+const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", am: "Âm bản", bo: "Bỏ qua", nen: "Tấm nền", lo: "Lỗ khoan" };
 const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_INOX": "Laser fiber INOX", "04_IN_UV": "In UV", "05_CAT_FOMEX": "Cắt fomex" };
 
 function lopLap(loai, A, S, ranh, nguon) { // thứ tự lắp từ dưới lên
@@ -26,7 +26,8 @@ function fit(c, s, w) {
 function box(c, x, y, sz) { c.lineWidth = 2.5; c.strokeStyle = INK; c.strokeRect(x, y, sz, sz); }
 
 export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, ranh, nguon = null, ngay, notes: notesIn = null, bienLbl = "", tag = "" }) {
-  const used = A.els.filter((e) => e.kind !== "screw" || e.nhom !== "bo");
+  const used = A.els.filter((e) => e.kind !== "screw" || e.nhom !== "bo"), tn = R.tamNen(A, loai);
+  if (tn) used.unshift({ id: "N", name: `Tấm nền chính ${(tn.b[2] - tn.b[0]).toFixed(0)} × ${(tn.b[3] - tn.b[1]).toFixed(0)} mm`, nhom: "nen", mat: A.nenMat, dem: "" });
   // ---- ước lượng chiều cao các phần ----
   const VD = R.vienDe(A, loai), PB = VD.b, pw = PB[2] - PB[0], ph = PB[3] - PB[1];
   const imgW = W - 2 * M; let imgH = Math.min(720, (imgW * ph) / pw);
@@ -70,6 +71,7 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
     c.beginPath(); c.arc(x, yy, r, 0, 7); c.fillStyle = e.nhom === "bo" ? "#8a8a8a" : GREEN; c.fill(); c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke();
     c.fillStyle = "#fff"; c.font = FONT(800, 20); c.textAlign = "center"; c.fillText(String(e.id), x, yy + 1);
   }
+  if (tn) { const x = ox + (tn.b[2] - PB[0]) * sc - 22, yy = oy + ((tn.b[1] + tn.b[3]) / 2 - PB[1]) * sc; c.beginPath(); c.arc(x, yy, 19, 0, 7); c.fillStyle = "#4a8fe7"; c.fill(); c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke(); c.fillStyle = "#fff"; c.font = FONT(800, 20); c.textAlign = "center"; c.fillText("N", x, yy + 1); }
   if (nguon) { // chỗ đặt bộ ốp nguồn phía sau đế + khe luồn dây
     const f = N.khung(nguon.k, nguon.x, nguon.y), [kx, ky, kw, kh2] = N.BO[nguon.k].khe, X = (v) => ox + (v - PB[0]) * sc, Y = (v) => oy + (v - PB[1]) * sc;
     c.save(); c.strokeStyle = "#d97706"; c.lineWidth = 4; c.setLineDash([16, 9]); c.strokeRect(X(f[0]), Y(f[1]), (f[2] - f[0]) * sc, (f[3] - f[1]) * sc); c.setLineDash([]);

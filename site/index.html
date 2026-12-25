@@ -440,8 +440,8 @@ worker.onmessage = (ev) => {
   else if (m.type === "error") { const e = $("#err" + (progTarget === 3 ? 3 : 1)); e.style.display = "block"; e.textContent = "Lỗi: " + m.msg; progEl(progTarget).box.classList.remove("on"); if (dangTai) { dangTai = false; loiTai = m.msg; renderLoai(); } }
   else if (m.type === "loai") { loai = m.loai; store.set("bt_loai", loai); loaiTu = m.tu; ghiSale = m.ghi; }
   else if (m.type === "analysis") onAnalysis(m);
-  else if (m.type === "vien") { A.deRings = m.deRings; A.DB = m.DB; veDims(); renderAll(); }
-  else if (m.type === "assign") { A.deRings = m.deRings; A.DB = m.DB; for (const a of m.els) Object.assign(els.find((e) => e.id === a.id) || {}, a); A.nenMat = m.nenMat; A.vlGhi = m.vlGhi; matLop = {}; ngSt = []; ngGui = []; veDims(); vienKhoa = khoaVien(); fillMatOptions(); renderAll(); dangTai = false; renderLoai(); }
+  else if (m.type === "vien") { A.deRings = m.deRings; A.DB = m.DB; A.nen = m.nen; if (!A.nen) sel.delete("nen"); veDims(); renderAll(); }
+  else if (m.type === "assign") { A.deRings = m.deRings; A.DB = m.DB; A.nen = m.nen; for (const a of m.els) Object.assign(els.find((e) => e.id === a.id) || {}, a); A.nenMat = m.nenMat; A.vlGhi = m.vlGhi; matLop = {}; ngSt = []; ngGui = []; veDims(); vienKhoa = khoaVien(); fillMatOptions(); renderAll(); dangTai = false; renderLoai(); }
   else if (m.type === "built") onBuilt(m);
   else if (m.type === "note") note2(m.msg);
   else if (m.type === "lamNet") onLamNet(m);
@@ -506,7 +506,7 @@ function openBytes(doan = null) { built = null; loiTai = ""; matLop = {}; ngSt =
 // viền đế: đường ngoài cùng ôm cả phần chi tiết nhô ra khỏi tấm chính
 let veDims = () => {}, vienKhoa = "";
 const khoDe = () => { const b = A.DB || A.PB; return `${(b[2] - b[0]).toFixed(0)} × ${(b[3] - b[1]).toFixed(0)} mm`; };
-const khoaVien = () => loai + els.filter((e) => e.tran).map((e) => `${e.id}${e.nhom}`).join();
+const khoaVien = () => loai + els.filter((e) => e.tran || e.kind === "panel" || e.nhom === "panel").map((e) => `${e.id}${e.nhom}`).join();
 function xetVien() { const k = khoaVien(); if (!A || A.vay || A.qr || k === vienKhoa) return; vienKhoa = k; worker.postMessage({ type: "vien", assign: assignAll(), loai }); }
 function onAnalysis(m) {
   A = m; els = m.els; sel = new Set(); renaming = null; note2(); dangTai = false; loiTai = ""; renderLoai(); progEl(1).box.classList.remove("on");
@@ -663,7 +663,9 @@ function lopTuSinh() {
   const ds = [[1, "Đ", "Đế biển", `${kt} · ${loT}`, "Đế", "de"]];
   if (loai === "led") ds.push([2, "V", "Viền khung rỗng", `bản ${S.vienLED}mm chạy quanh mép`, "Viền", "vien"], [2, "L", "Dẫn đèn", "nguyên tấm theo viền" + oAm, "Lót", "danden"]);
   else ds.push([2, "L", "Lót giữa", "nguyên tấm theo viền" + oAm, "Lót", "lot"]);
-  ds.push([2, "N", "Nền biển", loai === "trung_alu" ? "nguyên tấm, khoét chỗ tấm nền phụ" : "cắt thủng dưới chi tiết · giữ lõi 1mm", "Nền", "nen"]);
+  const cat = loai === "trung_alu" ? "khoét chỗ tấm nền phụ" : "cắt thủng dưới chi tiết · giữ lõi 1mm";
+  if (A.nen) ds.push([2, "N", "Tấm nền chính", `${(A.nen.b[2] - A.nen.b[0]).toFixed(0)} × ${(A.nen.b[3] - A.nen.b[1]).toFixed(0)} mm · tấm riêng, cạnh các tấm nền phụ · ${cat}`, "Tấm nền", "nen"]);
+  else ds.push([2, "N", "Nền biển", loai === "trung_alu" ? "nguyên tấm, khoét chỗ tấm nền phụ" : "cắt thủng dưới chi tiết · giữ lõi 1mm", "Nền", "nen"]);
   const xe = loai === "led" || loai === "trung_inox" ? " · xẻ khớp cầu giữ lõi" : "";
   for (const k of ["3", "5"]) if (soDem(k)) ds.push([2, k, `Đệm / chân ${k}mm`, `${soDem(k)} chi tiết${xe}`, "Đệm", "dem" + k]);
   return ds;
@@ -673,7 +675,7 @@ const S2 = () => ({ ...S, matLop });
 function hangLop([, kh, ten, mt, lop, k]) {
   const cur = matCua(k), day = k.startsWith("dem") ? k.slice(3) + "mm" : "";
   const ds = k === "nen" ? [...$("#nenMat").options].map((o) => o.value) : [...new Set([cur, "Mica trắng sữa 2mm", "Mica trắng sữa 3mm", "Mica trắng sữa 5mm", "Mica cháo 3mm", "Mica cháo 5mm", "Mica trong 2mm", "Mica trong 3mm", "Mica trong 5mm", ...matOpts().filter((x) => !/in UV|^Khảm|^Alu|^INOX/.test(x))])].filter((x) => x === cur || !day || x.endsWith(" " + day));
-  return `<tr class="tu"><td><span class="num lp">${kh}</span></td><td class="nm">${ten}<small>${mt}</small>${kh === "Đ" ? canhLo() : ""}</td><td><span class="lopn">${lop}</span></td><td><select data-lop="${k}" aria-label="Vật liệu ${esc(ten)}">${ds.map((x) => `<option${x === cur ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></td><td>${day ? '<span class="tusinh">tự sinh</span>' : '<span class="mut">—</span>'}</td></tr>`;
+  return `<tr class="tu${kh === "N" && sel.has("nen") ? " sel" : ""}"${kh === "N" && A.nen ? ' data-id="nen"' : ""}><td><span class="num lp">${kh}</span></td><td class="nm">${ten}<small>${mt}</small>${kh === "Đ" ? canhLo() : ""}</td><td><span class="lopn">${lop}</span></td><td><select data-lop="${k}" aria-label="Vật liệu ${esc(ten)}">${ds.map((x) => `<option${x === cur ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></td><td>${day ? '<span class="tusinh">tự sinh</span>' : '<span class="mut">—</span>'}</td></tr>`;
 }
 // biển viền uốn lượn: lỗ góc tự động có thể rơi ra ngoài / cắn mép đế → báo thợ đánh dấu đúng vị trí ốc
 function canhLo() {
@@ -727,7 +729,7 @@ function renderTable() {
   const vatCat = cat.every((e) => /^Mica|^Khảm/.test(e.mat)) ? "CẮT MICA MÀU" : "CẮT MÀU (MICA · ALU · INOX)";
   const nl = loai === "led";
   let h = khoi(1, "LỚP ĐẾ", `${1 + lo.length} chi tiết${lo.length ? " (có lỗ khoan)" : ""}${nl && ng ? " + bộ ốp nguồn" : ""}`, bang(tu(1).map(hangLop).join("") + lo.map((e) => hangCT(e, mo)).join("")) + (nl ? oNguon() : ""));
-  if (tu(2).length || panel.length) h += khoi(2, "LỚP LÓT · ĐỆM · VIỀN GIỮA", `${tu(2).length + panel.length} lớp · app tự sinh từ lớp 1 và 3`, bang(tu(2).map(hangLop).join("") + panel.map((e) => hangCT(e, mo)).join("")));
+  if (tu(2).length || panel.length) h += khoi(2, "LỚP LÓT · ĐỆM · VIỀN GIỮA", `${tu(2).length + panel.length} lớp · app tự sinh từ lớp 1 và 3`, bang((A.nen ? [...tu(2).filter((l) => l[1] !== "N"), ...tu(2).filter((l) => l[1] === "N")] : tu(2)).map(hangLop).join("") + panel.map((e) => hangCT(e, mo)).join("")));
   h += khoi(3, "LỚP MẶT &amp; KÝ TỰ", `${cat.length + am.length + uv.length} chi tiết`,
     (cat.length ? `<div class="nhomc">${vatCat} · ${cat.length}</div>${nhomCon("cat", cat, mo, hangCT)}` : "") +
     (am.length ? `<div class="nhomc am">ÂM BẢN (CẮT THỦNG, GIỮ LÕI) · ${am.length}</div>${nhomCon("am", am, mo, hangCT)}` : "") +
@@ -828,14 +830,14 @@ $("#tb").onchange = (ev) => {
 };
 $("#tb").onclick = (ev) => {
   const rb = ev.target.closest("[data-rn-btn]"); if (rb) { renaming = +rb.dataset.rnBtn; renderTable(); const i = document.querySelector(`[data-rn="${renaming}"]`); i && (i.focus(), i.select()); return; }
-  if (bamKhoi(ev.target)) return; if (ev.target.closest("select,input")) return; const tr = ev.target.closest("tr[data-id]"); if (!tr) return; toggle(+tr.dataset.id, ev.shiftKey || ev.ctrlKey || ev.metaKey); };
+  if (bamKhoi(ev.target)) return; if (ev.target.closest("select,input")) return; const tr = ev.target.closest("tr[data-id]"); if (!tr) return; toggle(tr.dataset.id === "nen" ? "nen" : +tr.dataset.id, ev.shiftKey || ev.ctrlKey || ev.metaKey); };
 function toggle(id, multi) { const el = els.find((e) => e.id === id), kh = el && khoiCua(el); if (!multi) { const had = sel.has(id) && sel.size === 1; sel.clear(); if (!had) sel.add(id); } else sel.has(id) ? sel.delete(id) : sel.add(id); if (el && sel.has(id)) { dongKhoi.delete(kh[0]); if (kh[1] === "bo" || !document.querySelector(`tr[data-id="${id}"]`)) moNhom.add(kh[1]); } renderAll(); const tr = document.querySelector(`tr[data-id="${id}"]`); tr && tr.scrollIntoView({ block: "nearest" }); }
-$("#bApply").onclick = () => { const n = $("#bNhom").value, m = $("#bMat").value, d = $("#bDem").value; for (const e of els) if (sel.has(e.id)) { if (n) datNhom(e, n); if (m && (e.nhom !== "am" || (/^Mica/.test(m) && !/in UV/.test(m) && !R.tachKham(m)))) e.mat = e.nhom === "am" ? m.replace(/\d+(?:[.,]\d+)?mm/, "3mm") : m; if ($("#bDem").selectedIndex > 0) e.dem = d; if ((e.nhom === "noi" || e.nhom === "panel") && !e.mat) e.mat = matOpts()[0]; } renderAll(); };
+$("#bApply").onclick = () => { const n = $("#bNhom").value, m = $("#bMat").value, d = $("#bDem").value; note2(); if (sel.has("nen") && m) { if ([...$("#nenMat").options].some((o) => o.value === m)) { $("#nenMat").value = m; A.nenMat = m; } else note2("Tấm nền chính chỉ cắt bằng Alu hoặc INOX."); } for (const e of els) if (sel.has(e.id)) { if (n) datNhom(e, n); if (m && (e.nhom !== "am" || (/^Mica/.test(m) && !/in UV/.test(m) && !R.tachKham(m)))) e.mat = e.nhom === "am" ? m.replace(/\d+(?:[.,]\d+)?mm/, "3mm") : m; if ($("#bDem").selectedIndex > 0) e.dem = d; if ((e.nhom === "noi" || e.nhom === "panel") && !e.mat) e.mat = matOpts()[0]; } renderAll(); };
 const assignAll = () => els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, name: e.name }));
 const note2 = (t) => { $("#note2").textContent = t || ""; };
-$("#bMerge").onclick = () => { if (sel.size < 2) return note2("Chọn từ 2 chi tiết trở lên để gộp (giữ Shift khi bấm)."); note2(); progTarget = 1; worker.postMessage({ type: "merge", ids: [...sel], assign: assignAll() }); };
-$("#bSplit").onclick = () => { if (!sel.size) return note2("Chọn chi tiết cần tách trước."); note2(); progTarget = 1; worker.postMessage({ type: "split", ids: [...sel], assign: assignAll() }); };
-$("#bPlate").onclick = () => { if (sel.size !== 1) return note2("Chọn đúng 1 chi tiết để đặt làm viền biển."); note2(); ngSt[A.cur || 0] = {}; progTarget = 1; worker.postMessage({ type: "plateEl", id: [...sel][0], assign: assignAll(), loai, kho, S }); };
+$("#bMerge").onclick = () => { sel.delete("nen"); if (sel.size < 2) return note2("Chọn từ 2 chi tiết trở lên để gộp (giữ Shift khi bấm)."); note2(); progTarget = 1; worker.postMessage({ type: "merge", ids: [...sel], assign: assignAll() }); };
+$("#bSplit").onclick = () => { sel.delete("nen"); if (!sel.size) return note2("Chọn chi tiết cần tách trước."); note2(); progTarget = 1; worker.postMessage({ type: "split", ids: [...sel], assign: assignAll() }); };
+$("#bPlate").onclick = () => { sel.delete("nen"); if (sel.size !== 1) return note2("Chọn đúng 1 chi tiết để đặt làm viền biển."); note2(); ngSt[A.cur || 0] = {}; progTarget = 1; worker.postMessage({ type: "plateEl", id: [...sel][0], assign: assignAll(), loai, kho, S }); };
 $("#reset").onclick = () => worker.postMessage({ type: "defaults", loai, kho, S, khoTam });
 
 // vẽ biển + khung chi tiết
@@ -857,22 +859,25 @@ function draw() {
     cx.closePath(); cx.lineWidth = on ? 2.5 : 1.2; cx.strokeStyle = e.nhom === "bo" ? "rgba(120,120,120,.6)" : on ? "#e8741c" : "#106030"; cx.stroke();
     if (on) { cx.fillStyle = "rgba(232,116,28,.18)"; cx.fill("evenodd"); }
   }
+  const nenOn = sel.has("nen");
+  if (A.nen) { cx.beginPath(); for (const r of A.nen.rings) { r.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? cx.lineTo(a, b) : cx.moveTo(a, b); }); cx.closePath(); } cx.lineWidth = nenOn ? 2.5 : 1.2; cx.strokeStyle = nenOn ? "#e8741c" : "#106030"; cx.stroke(); if (nenOn) { cx.fillStyle = "rgba(232,116,28,.18)"; cx.fill("evenodd"); } }
   if (ng) veKhungNguon(P, s);
   if (R && els.some((e) => e.nhom === "lo")) for (const l of R.loKhoan(els, A.PB, loai, S)) { // vị trí khoan: vòng đỏ đúng Ø + dấu chữ thập ở tâm
     const r = (l.d / 2) * s, [a, b] = P(l.x, l.y);
     cx.beginPath(); cx.arc(a, b, Math.max(r, 2), 0, 7); cx.fillStyle = "rgba(221,51,51,.25)"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "#d33"; cx.stroke();
     cx.beginPath(); cx.moveTo(a - r - 5, b); cx.lineTo(a + r + 5, b); cx.moveTo(a, b - r - 5); cx.lineTo(a, b + r + 5); cx.lineWidth = 1; cx.stroke();
   }
-  for (const e of els) { const [a, b] = P(e.b[0], e.b[1]); const on = sel.has(e.id);
-    cx.beginPath(); cx.arc(a, b, 10, 0, 7); cx.fillStyle = on ? "#e8741c" : e.nhom === "bo" ? "#8a8a8a" : "#106030"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "#fff"; cx.stroke();
-    cx.fillStyle = "#fff"; cx.font = "700 11px Be Vietnam Pro,system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText(e.id, a, b + 0.5); }
+  const so = els.map((e) => [e.id, e.b[0], e.b[1], sel.has(e.id), e.nhom === "bo"]); if (A.nen) so.push(["N", A.nen.b[2] - 11 / s, (A.nen.b[1] + A.nen.b[3]) / 2, nenOn]);
+  for (const [id, bx, by, on, bo] of so) { const [a, b] = P(bx, by);
+    cx.beginPath(); cx.arc(a, b, 10, 0, 7); cx.fillStyle = on ? "#e8741c" : bo ? "#8a8a8a" : id === "N" ? "#4a8fe7" : "#106030"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "#fff"; cx.stroke();
+    cx.fillStyle = "#fff"; cx.font = "700 11px Be Vietnam Pro,system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText(id, a, b + 0.5); }
 }
 const inside = (rings, x, y) => { let c = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 cv.onclick = (ev) => {
   if (ngKeo && ngKeo.xong) { ngKeo = null; return; } // vừa kéo khung nguồn, không phải bấm chọn
   const rc = cv.getBoundingClientRect(), x = (ev.clientX - rc.left) / view.s + view.ox, y = (ev.clientY - rc.top) / view.s + view.oy;
   const hits = els.filter((e) => x >= e.b[0] - 1 && x <= e.b[2] + 1 && y >= e.b[1] - 1 && y <= e.b[3] + 1).sort((a, b) => a.a - b.a);
-  const hit = hits.find((e) => inside(e.rings, x, y)) || hits[0];
+  const hit = hits.find((e) => inside(e.rings, x, y)) || hits.find((e) => e.kind !== "panel" && e.kind !== "screw") || (A.nen && inside(A.nen.rings, x, y) ? { id: "nen" } : hits[0]);
   if (hit) toggle(hit.id, ev.shiftKey || ev.ctrlKey || ev.metaKey);
 };
 new ResizeObserver(() => draw()).observe(cv.parentElement);
