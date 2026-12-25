@@ -71,7 +71,7 @@ test("Loan · Trung INOX", { skip: !has("loan.ai") && "thiếu tests/fixtures/lo
     assert.equal(byName(A, /^Tấm nền phụ/).mat, "INOX304 xước bạc 1mm");
   });
   await t.test("vật liệu + đệm từng chi tiết", () => {
-    for (const re of [/^Bin Dâu$/, /^HOUSE$/]) { const e = byName(A, re); assert.equal(e.mat, "Mica đen 3mm"); assert.equal(e.dem, "5"); }
+    for (const [re, dem] of [[/^Bin Dâu$/, "5"], [/^HOUSE$/, "3"]]) { const e = byName(A, re); assert.equal(e.mat, "Mica đen 3mm"); assert.equal(e.dem, dem); } // đệm theo độ quan trọng: tên chính 5, còn lại 3
     const nl = byName(A, /^NHÀ THẮNG LOAN$/); assert.equal(nl.mat, "Mica đỏ 3mm"); assert.equal(nl.dem, "3");
     const co = A.els.find((e) => e.inFrame && e.mat === "Mica đỏ 3mm"); assert.ok(co, "cờ trong khung"); assert.equal(co.dem, "3");
     const co4 = A.els.filter((e) => e.mat === "Mica xanh lá 3mm"); assert.equal(co4.length, 2); for (const e of co4) assert.equal(e.dem, "3");

@@ -54,7 +54,7 @@ async function lamNetTaiCho(idxs, onTick) {
 }
 const anhEls = () => A.els.map((e) => ({ id: e.id, anh: netView(e) }));
 function elView(e) {
-  return { anh: netView(e), id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber,
+  return { anh: netView(e), id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber, chinh: !!e.chinh, doan: !!e.doan,
     parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, tran: R.nhoRa(A, e), phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
 }
 async function renderPreview() { // ảnh biển (mọi chi tiết đúng màu) để hiển thị
@@ -76,7 +76,7 @@ async function veAnhLen(c, a, ox, oy, s, pad, khung) {
 // gán nhóm / vật liệu / đệm / tên người dùng đã chỉnh trên giao diện
 function applyAssign(assign) {
   if (!assign) return;
-  for (const a of assign) { const e = A.els.find((x) => x.id === a.id); if (e) Object.assign(e, { nhom: a.nhom, mat: a.mat, dem: a.dem, loD: a.loD, name: a.name || e.name }); }
+  for (const a of assign) { const e = A.els.find((x) => x.id === a.id); if (e) Object.assign(e, { nhom: a.nhom, mat: a.mat, dem: a.dem, loD: a.loD, chinh: a.chinh, doan: a.doan, name: a.name || e.name }); }
 }
 function newId() { A.idSeq = Math.max(A.idSeq || 0, ...A.els.map((x) => x.id)) + 1; return A.idSeq; }
 // Tách: chi tiết đã gộp thì trả lại các chi tiết gốc; còn lại tách theo từng mảng liền
@@ -189,7 +189,7 @@ self.onmessage = async (ev) => {
       await sendAnalysis();
     } else if (m.type === "defaults") {
       for (const b of bien.length ? bien : [{ A }]) { b.A.nenMat = null; macDinh(b.A, m); }
-      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD })), nenMat: A.nenMat, vlGhi: A.vlGhi, ...deView() });
+      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, chinh: !!e.chinh, doan: !!e.doan })), nenMat: A.nenMat, vlGhi: A.vlGhi, ...deView() });
     } else if (m.type === "vien") { // đổi nhóm chi tiết nhô ra ngoài → tính lại viền đế
       applyAssign(m.assign); loaiNay = m.loai; post("vien", deView());
     } else if (m.type === "plateEl") { // "Đặt làm viền biển": lấy viền ngoài của chi tiết đang chọn

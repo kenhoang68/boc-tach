@@ -94,10 +94,10 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
     c.strokeStyle = LINE; c.lineWidth = 1; c.beginPath(); c.moveTo(M, y - rowH / 2); c.lineTo(W - M, y - rowH / 2); c.stroke();
     if (!off) box(c, M + 14, y - 13, 26);
     c.fillStyle = off ? "#9aa" : INK; c.font = FONT(800, fs); c.fillText(String(e.id), cols[1][0] + 8, y);
-    c.font = FONT(600, fs); c.fillText(fit(c, e.name, cols[2][1] - 16), cols[2][0] + 8, y);
+    c.font = FONT(600, fs); c.fillText(fit(c, (e.chinh && e.nhom === "noi" ? "★ " : "") + e.name, cols[2][1] - 16), cols[2][0] + 8, y);
     c.font = FONT(500, fs); c.fillText(NHOM[e.nhom] || e.nhom, cols[3][0] + 8, y);
     c.fillText(fit(c, e.nhom === "in" ? "In màu + lót trắng" : e.nhom === "am" ? `Cắt thủng · ${e.mat ? "ô " + e.mat : "lộ lớp dưới"}` : e.nhom === "lo" ? `Khoan Ø${+e.loD > 0 ? +e.loD : R.loCo(loai, S)}mm tại tâm` : e.mat || "—", cols[4][1] - 16), cols[4][0] + 8, y);
-    c.fillText(e.nhom === "am" ? "Giữ lõi" : e.dem && e.nhom !== "lo" ? (loai === "led" ? `Chân ${e.dem}mm` : `Đệm ${e.dem}mm`) : "—", cols[5][0] + 8, y);
+    c.fillText(e.nhom === "am" ? "Giữ lõi" : e.dem && e.nhom !== "lo" ? `${loai === "led" ? "Chân" : "Đệm"} ${e.dem}mm${loai !== "re" && (e.nhom === "noi" || e.nhom === "panel") ? ` · nổi ${String(R.doNoi(e, A.els, loai, A.nenMat, S).v).replace(".", ",")}` : ""}` : "—", cols[5][0] + 8, y);
     y += rowH;
   }
   c.strokeStyle = LINE; c.beginPath(); c.moveTo(M, y - rowH / 2); c.lineTo(W - M, y - rowH / 2); c.stroke();
