@@ -698,9 +698,10 @@ function datNhom(e, n) { // đổi lớp 1 chi tiết, đặt vật liệu hợp
   if (n === "noi" && !e.dem && loai !== "re") e.dem = R.demMac(e);
 }
 // chi tiết chính (số nhà) đệm 5mm, còn lại 3mm; app đoán thì hỏi lại
+const cung = (e) => (e.vai ? els.filter((x) => x.doan && x.vai === e.vai) : [e]); // xác nhận 1 mảnh logo = xác nhận cả logo
 function oChinh(e) {
   if (e.nhom !== "noi" || loai === "re") return "";
-  if (e.chinh && e.doan) return `<div class="chx" title="App đoán theo cỡ chữ. Bấm để xác nhận. Chi tiết chính dùng đệm 5mm">★ Chính? <button data-chd="${e.id}">Đúng</button><button data-chi="${e.id}">Không phải</button></div>`;
+  if (e.chinh && e.doan) return `<div class="chx" title="App đoán theo cỡ chữ. Bấm để xác nhận. Chi tiết chính dùng đệm 5mm">★ ${e.vai || "Chính"}?${cung(e).length > 1 && e.vai ? ` (${cung(e).length} mảnh)` : ""} <button data-chd="${e.id}">Đúng</button><button data-chi="${e.id}">Không phải</button></div>`;
   return `<button class="ch${e.chinh ? " on" : ""}" data-chi="${e.id}" aria-pressed="${!!e.chinh}" title="${e.chinh ? "Chi tiết chính, đệm 5mm. Bấm để bỏ" : "Đánh dấu là chi tiết chính (đệm 5mm)"}">${e.chinh ? "★ Chính" : "☆"}</button>`;
 }
 // độ nổi thật khỏi mặt tấm nền, tính từ độ dày miếng đệm và tấm nền có cắt thủng hay không
@@ -754,7 +755,7 @@ function bamKhoi(t) { // các nút trong khối; trả true nếu đã xử lý
   const b = t.closest("button"); if (!b) return false; const d = b.dataset;
   if (d.to) { toKhoi = toKhoi === +d.to ? 0 : +d.to; renderAll(); return true; }
   if (d.gon) { const k = +d.gon; dongKhoi.has(k) ? dongKhoi.delete(k) : dongKhoi.add(k); renderTable(); return true; }
-  if (d.chd) { els.find((e) => e.id === +d.chd).doan = false; renderAll(); return true; }
+  if (d.chd) { for (const e of cung(els.find((x) => x.id === +d.chd))) e.doan = false; renderAll(); return true; }
   if (d.chi) { const e = els.find((x) => x.id === +d.chi); e.chinh = !e.chinh; e.doan = false; e.dem = R.demMac(e); renderAll(); return true; }
   if (d.oc) { for (const e of ocVit()) e.nhom = "lo"; renderAll(); return true; }
   if (d.mo) { moNhom.has(d.mo) ? moNhom.delete(d.mo) : moNhom.add(d.mo); renderTable(); return true; }

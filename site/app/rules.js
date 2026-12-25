@@ -280,8 +280,31 @@ export function khoMatch(rgb, kho, S) {
 }
 // Chi tiết chính của biển (đệm dày hơn cho nổi bật): số nhà. Không đọc được số nào (chữ đã chuyển thành hình, biển công ty, biển tên)
 // thì đoán: dãy ký tự cao nhất — đánh dấu doan để người bóc tách xác nhận.
+const khongDau = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ");
+export const laCongTy = (s) => /\b(cong ty|cty|tnhh|co phan|doanh nghiep|tap doan|van phong|jsc|ltd|company|corporation|ma so thue|mst)\b/.test(khongDau(s));
+const laThongTin = (s) => /dia chi|hotline|\bmst\b|ma so thue|dien thoai|\b(tel|sdt|dt|email|website|address|add)\b|www|@/.test(khongDau(s)) || /\d{8,}/.test(String(s).replace(/[\s.\-]/g, ""));
+// Biển công ty: tên công ty + logo là chi tiết chính (anh Ken chốt 25/12/2026). Luôn là đoán → người bóc tách xác nhận.
+function chinhCongTy(A, cao) {
+  const [W, H] = [A.PB[2] - A.PB[0], A.PB[3] - A.PB[1]], chu = A.els.filter((e) => e.kind === "text" && !laThongTin(e.name)), hMax = Math.max(0, ...chu.map(cao));
+  const ten = chu.filter((e) => cao(e) >= 0.85 * hMax || /\b(cong ty|cty|tap doan|doanh nghiep)\b/.test(khongDau(e.name)));
+  if (!ten.length) ten.push(...A.els.filter((e) => e.chinh)); // tên đã thành hình: dãy ký tự cao nhất
+  const co = (e) => ({ w: e.b[2] - e.b[0], h: e.b[3] - e.b[1] }), trong = (e, b) => { const w = Math.min(e.b[2], b[2]) - Math.max(e.b[0], b[0]), h = Math.min(e.b[3], b[3]) - Math.max(e.b[1], b[1]); return w > 0 && h > 0 && w * h > 0.6 * co(e).w * co(e).h; };
+  const sat = (e, b) => { const { w, h } = co(e); return !e.inFrame && w / h < 5 && h / w < 5 && w * h > 0.15 * (b[2] - b[0]) * (b[3] - b[1]) && !(w > 0.6 * W && h > 0.6 * H) && e.b[0] < b[2] && e.b[2] > b[0] && e.b[1] < b[3] && e.b[3] > b[1] && !ten.some((t) => trong(t, e.b)); }; // mảnh rời đặt sát logo
+  const con = A.els.filter((e) => e.kind === "art" && !ten.includes(e)), lon = con.filter((e) => { const { w, h } = co(e);
+    return !e.inFrame && !/^Ốc/.test(e.name) && Math.min(w, h) >= 0.1 * H && w / h < 5 && h / w < 5 && !(w > 0.6 * W && h > 0.6 * H) && !ten.some((t) => trong(t, e.b)); });
+  const dau = lon.sort((p, q) => co(q).w * co(q).h - co(p).w * co(p).h)[0], logo = dau ? [dau] : [];
+  for (let k = 0, n = 0; k < 3 && n !== logo.length; k++) { n = logo.length; const b = G.bounds(G.union(...logo.map((e) => e.g))), m = 0.04 * H, bb = [b[0] - m, b[1] - m, b[2] + m, b[3] + m]; // logo nhiều màu = nhiều mảnh
+    for (const e of con) if (!logo.includes(e) && !/^Ốc/.test(e.name) && (trong(e, bb) || sat(e, bb))) logo.push(e); }
+  for (const e of A.els) { e.chinh = e.doan = false; e.vai = ""; }
+  for (const [ds, vai] of [[ten, "Tên"], [logo, "Logo"]]) for (const e of ds) { e.chinh = e.doan = true; e.vai = vai; }
+}
 export function timChinh(A) {
-  for (const e of A.els) { e.chinh = !!e.isNumber; e.doan = false; }
+  const so = A.els.some((e) => e.isNumber), cty = A.els.some((e) => e.kind === "text" && laCongTy(e.name)) || (A.congTy && !so); // đơn ghi biển công ty nhưng tấm này có số nhà → vẫn là biển số nhà
+  timSo(A);
+  if (cty) chinhCongTy(A, (e) => Math.max(...G.polys(e.g).map((p) => { const b = G.bounds(p.g); return b[3] - b[1]; })));
+}
+function timSo(A) {
+  for (const e of A.els) { e.chinh = !!e.isNumber; e.doan = false; e.vai = ""; }
   if (A.els.some((e) => e.isNumber)) return;
   const H = A.PB[3] - A.PB[1], cum = []; // {h, els}
   const manh = (e) => G.polys(e.g).map((p) => G.bounds(p.g)).map((b) => ({ e, x0: b[0], x1: b[2], y0: b[1], y1: b[3], w: b[2] - b[0], h: b[3] - b[1] }));

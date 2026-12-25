@@ -54,7 +54,7 @@ async function lamNetTaiCho(idxs, onTick) {
 }
 const anhEls = () => A.els.map((e) => ({ id: e.id, anh: netView(e) }));
 function elView(e) {
-  return { anh: netView(e), id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber, chinh: !!e.chinh, doan: !!e.doan,
+  return { anh: netView(e), id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber, chinh: !!e.chinh, doan: !!e.doan, vai: e.vai || "",
     parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, tran: R.nhoRa(A, e), phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
 }
 async function renderPreview() { // ảnh biển (mọi chi tiết đúng màu) để hiển thị
@@ -111,9 +111,9 @@ function splitEl(e) {
   if (left.size) out[0].parts.push(...left);
   return out;
 }
-let loaiNay = "", ghiSale = [], khoTam = []; // ghi chú sale trong file đang mở · tên tấm trong Kho
+let loaiNay = "", ghiSale = [], khoTam = [], donCty = false; // ghi chú sale trong file đang mở · tên tấm trong Kho
 // gán mặc định theo loại biển rồi áp vật liệu sale ghi trong file
-function macDinh(A, m) { loaiNay = m.loai; if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale) : null; }
+function macDinh(A, m) { loaiNay = m.loai; A.congTy = donCty; if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale) : null; }
 const mm = (g) => g.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC]));
 const deView = () => { const d = R.vienDe(A, loaiNay); const t = R.tamNen(A, loaiNay); return { deRings: mm(d.g), DB: d.b, nen: t && { rings: mm(t.g), b: t.b, a: t.a } }; }; // viền đế ngoài cùng
 async function sendAnalysis() {
@@ -131,7 +131,7 @@ self.onmessage = async (ev) => {
       prog("Đang đọc file thiết kế…", 0.05);
       cap = capture(mupdf, new Uint8Array(m.bytes));
       if (m.doan) { // mở file mới: đọc ghi chú sale rồi mới chốt loại biển
-        const ghi = (ghiSale = ghiChu(cap)), tu = doanLoaiCT(m.doan.don, { ...m.doan, ghi }); if (tu.loai) m.loai = tu.loai;
+        const ghi = (ghiSale = ghiChu(cap)), tu = doanLoaiCT(m.doan.don, { ...m.doan, ghi }), o = m.doan.don || {}; donCty = R.laCongTy([o.spec, o.product, ...(o.items || []).map((x) => x.name), m.doan.tenFile, ...ghi].filter(Boolean).join(" ; ")); if (tu.loai) m.loai = tu.loai;
         post("loai", { loai: m.loai, tu, ghi });
       }
     }
@@ -189,7 +189,7 @@ self.onmessage = async (ev) => {
       await sendAnalysis();
     } else if (m.type === "defaults") {
       for (const b of bien.length ? bien : [{ A }]) { b.A.nenMat = null; macDinh(b.A, m); }
-      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, chinh: !!e.chinh, doan: !!e.doan })), nenMat: A.nenMat, vlGhi: A.vlGhi, ...deView() });
+      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, chinh: !!e.chinh, doan: !!e.doan, vai: e.vai || "" })), nenMat: A.nenMat, vlGhi: A.vlGhi, ...deView() });
     } else if (m.type === "vien") { // đổi nhóm chi tiết nhô ra ngoài → tính lại viền đế
       applyAssign(m.assign); loaiNay = m.loai; post("vien", deView());
     } else if (m.type === "plateEl") { // "Đặt làm viền biển": lấy viền ngoài của chi tiết đang chọn
