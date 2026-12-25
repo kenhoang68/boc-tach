@@ -6,14 +6,15 @@ import * as N from "./nguon.js";
 
 const W = 1654, M = 70, GREEN = "#106030", INK = "#17211b", MUT = "#5b6b61", LINE = "#c9d6cd", SOFT = "#eef5f0";
 const FONT = (w, px) => `${w} ${px}px "Segoe UI", "Be Vietnam Pro", Arial, sans-serif`;
-const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", bo: "Bỏ qua", lo: "Lỗ khoan" };
+const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", am: "Âm bản", bo: "Bỏ qua", lo: "Lỗ khoan" };
 const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_INOX": "Laser fiber INOX", "04_IN_UV": "In UV", "05_CAT_FOMEX": "Cắt fomex" };
 
 function lopLap(loai, A, S, ranh, nguon) { // thứ tự lắp từ dưới lên
   const nen = A.nenMat, m = (k) => { const t = R.lopMat(loai, S, k); return /^Mica/.test(t) ? "m" + t.slice(1) : t; };
+  const am = A.els.some((e) => e.nhom === "am" && e.mat) ? " + ghép ô màu âm bản" : "";
   if (loai === "re") return [`Nền ${nen} (CNC cắt trước)`, "In UV lên nền (có lót trắng)", "Dán số nổi mica"];
-  if (loai === "led") return [...(nguon ? [`Bộ ốp nguồn ${N.BO[nguon.k].ten} phía sau đế`] : []), `Đế ${m("de")}${ranh ? ` (khoét ${ranh})` : nguon ? " (rãnh chữ U + khe luồn dây)" : ""}`, `Khung viền ${m("vien")} rỗng ${S.vienLED}mm`, `Dẫn đèn ${m("danden")}`, `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"];
-  return [`Đế ${m("de")}`, `Lót ${m("lot")}`, `Nền ${nen}`, "Tấm nền phụ + đệm", "Chi tiết nổi + đệm mica trong"];
+  if (loai === "led") return [...(nguon ? [`Bộ ốp nguồn ${N.BO[nguon.k].ten} phía sau đế`] : []), `Đế ${m("de")}${ranh ? ` (khoét ${ranh})` : nguon ? " (rãnh chữ U + khe luồn dây)" : ""}`, `Khung viền ${m("vien")} rỗng ${S.vienLED}mm`, `Dẫn đèn ${m("danden")}${am}`, `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"];
+  return [`Đế ${m("de")}`, `Lót ${m("lot")}${am}`, `Nền ${nen}`, "Tấm nền phụ + đệm", "Chi tiết nổi + đệm mica trong"];
 }
 
 // cắt chữ cho vừa bề rộng
@@ -27,7 +28,7 @@ function box(c, x, y, sz) { c.lineWidth = 2.5; c.strokeStyle = INK; c.strokeRect
 export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, ranh, nguon = null, ngay, notes: notesIn = null, bienLbl = "", tag = "" }) {
   const used = A.els.filter((e) => e.kind !== "screw" || e.nhom !== "bo");
   // ---- ước lượng chiều cao các phần ----
-  const PB = A.PB, pw = PB[2] - PB[0], ph = PB[3] - PB[1];
+  const VD = R.vienDe(A, loai), PB = VD.b, pw = PB[2] - PB[0], ph = PB[3] - PB[1];
   const imgW = W - 2 * M; let imgH = Math.min(720, (imgW * ph) / pw);
   const rowH = used.length > 16 ? 34 : 40, fs = used.length > 16 ? 20 : 23, stH = 42;
   const steps = [];
@@ -35,7 +36,7 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
   if (tag) steps.push(["File cắt", `Chung cả đơn — cắt 1 lần cho mọi biển, chi tiết biển này đánh dấu ${tag}`]);
   for (const s of [...sheets].sort((a, b) => ORD.indexOf(a.nhom) - ORD.indexOf(b.nhom))) if (!tag || s.gom.some((g) => g.startsWith(tag))) steps.push([MAY[s.nhom] || s.nhom, `${s.mat} — ${tag ? `cả tấm ${s.n} phôi (có chi tiết biển này)` : `${s.n} phôi`}${s.du ? ` (gồm ${s.du} dư x3)` : ""} · khổ ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm · ${s.khe || `cách ${s.gap}mm`}`]);
   for (const p of prints) steps.push(["In UV", `${p.ten}${p.gom ? ` (gộp ${p.gom.length} phôi)` : ""}: ① in viền đen → đặt mica khớp viền → ② in màu (cùng gốc)`]);
-  const loL = R.loKhoan(A.els, PB, loai, S);
+  const loL = R.loKhoan(A.els, A.PB, loai, S);
   steps.push(["Khoan/đục", loL.length ? `${R.moTaLo(loL, S)} (đã có trong file cắt)` : "Không khoan — dán băng dính"]);
   steps.push(["Lắp ráp", "Lắp lớp theo thứ tự bên dưới, dán chi tiết đúng số trên hình"]);
   steps.push(["KCS", "Kiểm tra đủ chi tiết, đúng màu, đúng chân/đệm, không bong keo"]);
@@ -60,6 +61,7 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
   const ox = M + (imgW - pw * sc) / 2, oy = y;
   const P = (q) => [ox + (q.X / G.SC - PB[0]) * sc, oy + (q.Y / G.SC - PB[1]) * sc];
   const path = (g) => { const p = new Path2D(); for (const r of g) { r.forEach((q, i) => { const [x, yy] = P(q); i ? p.lineTo(x, yy) : p.moveTo(x, yy); }); p.closePath(); } return p; };
+  if (VD.nho.length) { c.fillStyle = "#fff"; c.fill(path(VD.g), "evenodd"); c.lineWidth = 5; c.strokeStyle = "#d97706"; c.stroke(path(VD.g)); }
   c.fillStyle = A.plateRgb || "#d9dcd8"; c.fill(path(A.plate), "evenodd"); c.lineWidth = 2; c.strokeStyle = "#888"; c.stroke(path(A.plate));
   for (const e of A.els) for (const p of e.parts) { c.fillStyle = R.toHex(p.rgb); c.fill(path(p.g), "evenodd"); }
   for (const e of A.els) { c.lineWidth = 2; c.strokeStyle = e.nhom === "bo" ? "rgba(120,120,120,.5)" : "rgba(16,96,48,.9)"; c.stroke(path(e.g)); }
@@ -92,8 +94,8 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
     c.fillStyle = off ? "#9aa" : INK; c.font = FONT(800, fs); c.fillText(String(e.id), cols[1][0] + 8, y);
     c.font = FONT(600, fs); c.fillText(fit(c, e.name, cols[2][1] - 16), cols[2][0] + 8, y);
     c.font = FONT(500, fs); c.fillText(NHOM[e.nhom] || e.nhom, cols[3][0] + 8, y);
-    c.fillText(fit(c, e.nhom === "in" ? "In màu + lót trắng" : e.nhom === "lo" ? `Khoan Ø${+e.loD > 0 ? +e.loD : R.loCo(loai, S)}mm tại tâm` : e.mat || "—", cols[4][1] - 16), cols[4][0] + 8, y);
-    c.fillText(e.dem && e.nhom !== "lo" ? (loai === "led" ? `Chân ${e.dem}mm` : `Đệm ${e.dem}mm`) : "—", cols[5][0] + 8, y);
+    c.fillText(fit(c, e.nhom === "in" ? "In màu + lót trắng" : e.nhom === "am" ? `Cắt thủng · ${e.mat ? "ô " + e.mat : "lộ lớp dưới"}` : e.nhom === "lo" ? `Khoan Ø${+e.loD > 0 ? +e.loD : R.loCo(loai, S)}mm tại tâm` : e.mat || "—", cols[4][1] - 16), cols[4][0] + 8, y);
+    c.fillText(e.nhom === "am" ? "Giữ lõi" : e.dem && e.nhom !== "lo" ? (loai === "led" ? `Chân ${e.dem}mm` : `Đệm ${e.dem}mm`) : "—", cols[5][0] + 8, y);
     y += rowH;
   }
   c.strokeStyle = LINE; c.beginPath(); c.moveTo(M, y - rowH / 2); c.lineTo(W - M, y - rowH / 2); c.stroke();

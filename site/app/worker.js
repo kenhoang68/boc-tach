@@ -55,7 +55,7 @@ async function lamNetTaiCho(idxs, onTick) {
 const anhEls = () => A.els.map((e) => ({ id: e.id, anh: netView(e) }));
 function elView(e) {
   return { anh: netView(e), id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber,
-    parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
+    parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, tran: R.nhoRa(A, e), phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
 }
 async function renderPreview() { // ảnh biển (mọi chi tiết đúng màu) để hiển thị
   const s = 3, PB = A.VB, W = Math.ceil((PB[2] - PB[0] + 8) * s), H = Math.ceil((PB[3] - PB[1] + 8) * s);
@@ -111,15 +111,17 @@ function splitEl(e) {
   if (left.size) out[0].parts.push(...left);
   return out;
 }
-let ghiSale = [], khoTam = []; // ghi chú sale trong file đang mở · tên tấm trong Kho
+let loaiNay = "", ghiSale = [], khoTam = []; // ghi chú sale trong file đang mở · tên tấm trong Kho
 // gán mặc định theo loại biển rồi áp vật liệu sale ghi trong file
-function macDinh(A, m) { if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale) : null; }
+function macDinh(A, m) { loaiNay = m.loai; if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale) : null; }
+const mm = (g) => g.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC]));
+const deView = () => { const d = R.vienDe(A, loaiNay); return { deRings: mm(d.g), DB: d.b }; }; // viền đế ngoài cùng
 async function sendAnalysis() {
   A.VB = G.bounds(G.union(A.plate, ...A.els.filter((e) => e.kind !== "screw").map((e) => e.g)));
   const png = await renderPreview();
   if (bien[cur]) { bien[cur].A = A; bien[cur].plateIdx = store.plateIdx; }
-  const bienV = bien.map((b) => ({ w: b.A.PB[2] - b.A.PB[0], h: b.A.PB[3] - b.A.PB[1], n: b.A.els.length, qty: b.qty, on: b.on }));
-  post("analysis", { vlGhi: A.vlGhi || null, plateRings: A.plate.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC])), bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
+  const bienV = bien.map((b) => { const k = R.vienDe(b.A, loaiNay).b; return { w: k[2] - k[0], h: k[3] - k[1], n: b.A.els.length, qty: b.qty, on: b.on }; });
+  post("analysis", { vlGhi: A.vlGhi || null, plateRings: mm(A.plate), ...deView(), bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
 }
 
 self.onmessage = async (ev) => {
@@ -187,7 +189,9 @@ self.onmessage = async (ev) => {
       await sendAnalysis();
     } else if (m.type === "defaults") {
       for (const b of bien.length ? bien : [{ A }]) { b.A.nenMat = null; macDinh(b.A, m); }
-      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD })), nenMat: A.nenMat, vlGhi: A.vlGhi });
+      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD })), nenMat: A.nenMat, vlGhi: A.vlGhi, ...deView() });
+    } else if (m.type === "vien") { // đổi nhóm chi tiết nhô ra ngoài → tính lại viền đế
+      applyAssign(m.assign); loaiNay = m.loai; post("vien", deView());
     } else if (m.type === "plateEl") { // "Đặt làm viền biển": lấy viền ngoài của chi tiết đang chọn
       applyAssign(m.assign);
       const el = A.els.find((e) => e.id === m.id); if (!el) return;
@@ -296,7 +300,7 @@ self.onmessage = async (ev) => {
       const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
       lastFiles = out.zipFiles; lastMa = m.ma;
       const files = out.zipFiles.map(([n, d]) => ({ path: n, size: typeof d === "string" ? d.length : d.byteLength }));
-      const khoTxt = lam.map((b) => `${(b.A.PB[2] - b.A.PB[0]).toFixed(0)} × ${(b.A.PB[3] - b.A.PB[1]).toFixed(0)} mm${b.qty > 1 ? " ×" + b.qty : ""}`).join(" + ");
+      const khoTxt = lam.map((b) => { const k = R.vienDe(b.A, m.loai).b; return `${(k[2] - k[0]).toFixed(0)} × ${(k[3] - k[1]).toFixed(0)} mm${b.qty > 1 ? " ×" + b.qty : ""}`; }).join(" + ");
       post("built", { zip: blob, sheets: sheetPngs, phieu: out.phieu, prints: prs, thanhPham: tp, phieuPng, phieuPages, khoTxt, nBien: lam.reduce((t, b) => t + b.qty, 0), files });
     }
   } catch (err) {
@@ -308,9 +312,10 @@ const COL = R.mauVL;
 // Ảnh ghép thành phẩm: nền theo vật liệu nền, chi tiết nổi tô màu vật liệu (in UV thì giữ màu thiết kế),
 // chi tiết in UV lên nền giữ màu thiết kế, có bóng đổ nhẹ cho chi tiết nổi.
 async function renderThanhPham(loai, S, A) {
-  const s = 4, PB = A.PB, pad = 6, W = Math.ceil((PB[2] - PB[0]) * s) + pad * 2, H = Math.ceil((PB[3] - PB[1]) * s) + pad * 2;
+  const s = 4, VD = R.vienDe(A, loai), PB = VD.b, pad = 6, W = Math.ceil((PB[2] - PB[0]) * s) + pad * 2, H = Math.ceil((PB[3] - PB[1]) * s) + pad * 2;
   const cv = new OffscreenCanvas(W, H), c = cv.getContext("2d");
   const path = (g) => { const p = new Path2D(); for (const r of g) { r.forEach((q, i) => { const x = (q.X / G.SC - PB[0]) * s + pad, y = (q.Y / G.SC - PB[1]) * s + pad; i ? p.lineTo(x, y) : p.moveTo(x, y); }); p.closePath(); } return p; };
+  if (VD.nho.length) { c.fillStyle = COL(R.lopMat(loai, S, "de")); c.fill(path(VD.g), "evenodd"); }
   c.fillStyle = COL(A.nenMat || ""); c.fill(path(A.plate), "evenodd");
   const drawEl = (e) => {
     const noi = e.nhom === "noi" || e.nhom === "panel";
@@ -328,8 +333,12 @@ async function renderThanhPham(loai, S, A) {
   for (const e of used.filter((e) => e.nhom === "in")) drawEl(e);
   for (const a of anhs.splice(0)) await veAnhLen(c, a, PB[0], PB[1], s, pad, path(A.plate));
   for (const e of used.filter((e) => e.nhom === "panel")) drawEl(e);
+  for (const e of used.filter((e) => e.nhom === "am")) { // âm bản: nhìn xuyên xuống ô màu / lớp dưới, lõi được giữ bằng cầu nối
+    const cha = used.find((p) => p.id === e.parent && (p.nhom === "panel" || p.nhom === "noi")); c.fillStyle = COL(e.mat || R.lopMat(loai, S, cha ? "dem3" : loai === "led" ? "danden" : "lot")); c.fill(path(e.g), "evenodd");
+    c.strokeStyle = "rgba(0,0,0,.45)"; c.lineWidth = 1.5; c.stroke(path(e.g)); if (e.cauG && e.cauG.length) { c.fillStyle = COL(cha ? cha.mat : A.nenMat || ""); c.fill(path(e.cauG), "evenodd"); }
+  }
   for (const e of used.filter((e) => e.nhom === "noi")) drawEl(e);
-  for (const { x, y, d: LO } of R.loKhoan(A.els, PB, loai, S)) {
+  for (const { x, y, d: LO } of R.loKhoan(A.els, A.PB, loai, S)) {
     c.beginPath(); c.arc((x - PB[0]) * s + pad, (y - PB[1]) * s + pad, (LO / 2) * s, 0, 7); c.fillStyle = "#9aa0a6"; c.fill(); c.strokeStyle = "#555"; c.lineWidth = 1; c.stroke();
   }
   return await cv.convertToBlob({ type: "image/png" });

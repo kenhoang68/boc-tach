@@ -43,7 +43,7 @@ let tim = null;
 export function tenHinh(g) {
   const ps = G.polys(g); if (ps.length !== 1) return "";
   const p = [ps[0].outer], b = G.bounds(p), w = b[2] - b[0], h = b[3] - b[1], a = Math.abs(G.area(p));
-  if (Math.abs(w - h) < 0.06 * w && Math.abs(a / ((Math.PI * w * h) / 4) - 1) < 0.03) return w >= 4 && w <= 18 ? "Ốc tròn" : "Hình tròn";
+  if (Math.abs(w - h) < 0.06 * w && Math.abs(a / ((Math.PI * w * h) / 4) - 1) < 0.03 && p[0].every((q) => Math.abs(Math.hypot(q.X / G.SC - (b[0] + b[2]) / 2, q.Y / G.SC - (b[1] + b[3]) / 2) / ((w + h) / 4) - 1) < 0.08)) return w >= 4 && w <= 18 ? "Ốc tròn" : "Hình tròn";
   if (!tim) { const r = []; for (let i = 0; i < 80; i++) { const t = (i * Math.PI) / 40; r.push([16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]); } const g0 = G.fromRings([r]); tim = [-30, -20, -10, 0, 10, 20, 30].map((d) => luoi(G.rotate(g0, d, 0, 0))); }
   const x = luoi(p); return x && Math.min(...tim.map((t) => lech(x, t))) < 0.1 ? "Tim" : "";
 }
