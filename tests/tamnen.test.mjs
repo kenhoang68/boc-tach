@@ -21,3 +21,12 @@ for (const loai of ["trung_inox", "trung_alu", "led"]) test(`${loai}: tách đ�
 test("không có tấm nền phụ / biển giá rẻ thì không tách; nền có màu giữ mặc định", () => {
   const A = bien("trung_inox", "#e0c05e"); assert.equal(A.nenMat, "INOX304 gương vàng 1mm"); for (const e of A.els) if (e.kind === "panel") e.nhom = "bo"; assert.equal(R.tamNen(A, "trung_inox"), null); assert.equal(R.tamNen(bien("re"), "re"), null);
 });
+test("nền Alu biển không đèn: chỉ cắt đường bao, không thủng chữ số; đổi INOX hoặc biển đèn thì vẫn thủng", async () => {
+  const so = G.rect(300, 40, 400, 140), con = async (loai, mat) => { const A = bien(loai); A.nenMat = mat; const out = await R.build(A, loai, R.DEFAULT_KHO, S, "T"); return { out, a: G.area(G.inter(out.nen, so)) }; };
+  for (const loai of ["trung_inox", "trung_alu"]) { const { out, a } = await con(loai, "Alu trắng sữa 3mm"); assert.ok(Math.abs(a - 1e4) < 1, loai); assert.ok(G.area(G.inter(out.nen, G.rect(32, 0, 239, 162))) < 40, "vẫn khoét chỗ tấm nền phụ"); assert.ok(out.prints.some((p) => /NEN/.test(p.ten + (p.gom || []).join())), "có nét định vị để dán số"); }
+  assert.ok((await con("trung_inox", "INOX304 xước bạc 1mm")).a < 1); assert.ok((await con("led", "Alu trắng sữa 3mm")).a < 1);
+});
+test("dải mảnh sót dọc mép tấm nền phụ được dọn, phần còn lại giữ nguyên", () => {
+  const g = G.diff(G.rect(0, 0, 450, 280), G.rect(0.2, 168, 449.9, 280)), d = R.donVun(g), b = G.bounds(d); assert.ok(b[3] < 168.5, `${b}`); assert.ok(Math.abs(G.area(d) - 450 * 168) < 1);
+  const o = G.diff(G.rect(0, 0, 100, 100), G.rect(1, 50, 99, 100)); assert.ok(Math.abs(G.area(R.donVun(o)) - G.area(o)) < 0.01, "gờ 1mm (cầu nối) không bị xoá");
+});

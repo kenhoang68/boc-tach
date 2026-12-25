@@ -449,6 +449,14 @@ export function vienDe(A, loai) {
   const ngoai = G.union(...ds.map((e) => G.outerOnly(e.g))), g = G.polys(G.union(A.plate, ngoai)).sort((p, q) => G.area(q.g) - G.area(p.g))[0].g;
   return { g, b: G.bounds(g), nho: ds.map((e) => e.id) };
 }
+// Tấm nền phụ rộng gần bằng tấm chính: khoét xong sót dải mảnh < 0,5mm chạy dọc mép + mảnh vụn → bỏ, không thì máy chạy dao theo nét thừa.
+export function donVun(g) {
+  const manh = G.polys(G.diff(g, G.offset(G.offset(g, -0.25, "miter"), 0.26, "miter"))).filter((p) => { const b = G.bounds(p.g); return Math.max(b[2] - b[0], b[3] - b[1]) > 5; });
+  const x = manh.length ? G.diff(g, G.offset(G.union(...manh.map((p) => p.g)), 0.02, "miter")) : g, ps = G.polys(x), to = ps.filter((p) => G.area(p.g) >= 1);
+  return to.length === ps.length ? x : G.union(...to.map((p) => p.g));
+}
+// Nền Alu trên biển không đèn: chỉ cắt đường bao (và khoét chỗ tấm nền phụ), chữ số nổi dán thẳng lên mặt nên không cắt thủng.
+export const khongThung = (loai, nenMat) => loai !== "led" && loai !== "re" && /^Alu/.test(nenMat || "");
 // Tấm nền chính = phần tấm biển còn lại quanh các tấm nền phụ. Có tấm nền phụ thì nó là 1 tấm riêng, phải hiện ra cho thợ thấy và chọn vật liệu.
 export function tamNen(A, loai) {
   const ds = loai === "re" ? [] : A.els.filter((e) => e.nhom === "panel" && G.area(G.inter(e.g, A.plate)) > 1); if (!ds.length) return null;
@@ -503,10 +511,11 @@ function bocBien(A, loai, S, tag) {
   const nenMat = A.nenMat;
   const onNen = noi.filter((e) => e.parent === "nen");
   let thung = [];
-  if (loai === "trung_inox" || loai === "led") thung = G.inter(G.union(...onNen.map((e) => e.gc)), plate);
-  else if (loai === "trung_alu") { const pn = onNen.filter((e) => e.nhom === "panel"); if (pn.length) thung = G.offset(G.offset(G.inter(G.union(...pn.map((e) => e.gc)), plate), -R, "round"), R, "round"); }
+  const nenAlu = khongThung(loai, nenMat);
+  if (!nenAlu && (loai === "trung_inox" || loai === "led")) thung = G.inter(G.union(...onNen.map((e) => e.gc)), plate);
+  else if (nenAlu || loai === "trung_alu") { const pn = onNen.filter((e) => e.nhom === "panel"); if (pn.length) thung = G.offset(G.offset(G.inter(G.union(...pn.map((e) => e.gc)), plate), -R, "round"), R, "round"); }
   const amNen = am.filter((e) => !noi.some((p) => p.id === e.parent)), rAm = amNen.length ? catAm(base, amNen, nenMat, S) : null;
-  let nen = G.diff(rAm ? rAm.g : base, thung), cau = { nen: [] }, notes = [];
+  let nen = onNen.some((e) => e.nhom === "panel") ? donVun(G.diff(rAm ? rAm.g : base, thung)) : G.diff(rAm ? rAm.g : base, thung), cau = { nen: [] }, notes = [];
   if (A.ghiSale && A.ghiSale.length) { const g = A.ghiSale.join(" · "); notes.push(...(g.length > 190 ? A.ghiSale.map((x) => `Ghi chú sale: ${x}`) : [`Ghi chú sale: ${g}`])); }
   if (isInox(nenMat) && thung.length) { const r = giuLoi(nen, 1, S.loiTo); nen = r.g; cau.nen = r.cau; notes.push("Nền: " + (r.notes.join("; ") || "không có lõi rời")); }
   if (VD.nho.length) notes.push(`Đế + ${loai === "led" ? "viền, dẫn đèn" : "lót giữa"} cắt theo viền ngoài cùng ${so1(VD.b[2] - VD.b[0])}×${so1(VD.b[3] - VD.b[1])}mm, ôm phần nhô của chi tiết #${VD.nho.join(", #")}; nền ${so1(PB[2] - PB[0])}×${so1(PB[3] - PB[1])}mm`);
@@ -586,7 +595,7 @@ function bocBien(A, loai, S, tag) {
   const baseTargets = [{ id: "nen", ten: `${tag}NEN`, piece: nen, mat: nenMat }, ...noi.filter((e) => e.nhom === "panel").map((e) => ({ id: e.id, ten: `${tag}CT${e.id}`, piece: e.pieceG, mat: e.mat }))];
   for (const t of baseTargets) {
     const ins = inUV.filter((e) => e.parent === t.id || (t.id === "nen" && !baseTargets.some((x) => x.id === e.parent)));
-    const lineEls = (loai === "re" || isAlu(t.mat)) ? noi.filter((e) => e.parent === t.id && !(t.id === "nen" && e.nhom === "panel" && loai === "trung_alu")) : [];
+    const lineEls = (loai === "re" || isAlu(t.mat)) ? noi.filter((e) => e.parent === t.id && !(t.id === "nen" && e.nhom === "panel" && (nenAlu || loai === "trung_alu"))) : [];
     if (!ins.length && !lineEls.length) continue;
     const items = ins.flatMap((e) => e.parts.map((p) => ({ g: p.g, rgb: p.rgb, anh: p.anh })));
     const noiFoot = lineEls.length ? G.union(...lineEls.map((e) => e.gc)) : [];

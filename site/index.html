@@ -663,9 +663,9 @@ function lopTuSinh() {
   const ds = [[1, "Đ", "Đế biển", `${kt} · ${loT}`, "Đế", "de"]];
   if (loai === "led") ds.push([2, "V", "Viền khung rỗng", `bản ${S.vienLED}mm chạy quanh mép`, "Viền", "vien"], [2, "L", "Dẫn đèn", "nguyên tấm theo viền" + oAm, "Lót", "danden"]);
   else ds.push([2, "L", "Lót giữa", "nguyên tấm theo viền" + oAm, "Lót", "lot"]);
-  const cat = loai === "trung_alu" ? "khoét chỗ tấm nền phụ" : "cắt thủng dưới chi tiết · giữ lõi 1mm";
+  const alu = loai === "trung_alu" || R.khongThung(loai, matCua("nen")), cat = alu ? "chỉ cắt đường bao, chữ số dán lên mặt" : "cắt thủng dưới chi tiết · giữ lõi 1mm";
   if (A.nen) ds.push([2, "N", "Tấm nền chính", `${(A.nen.b[2] - A.nen.b[0]).toFixed(0)} × ${(A.nen.b[3] - A.nen.b[1]).toFixed(0)} mm · tấm riêng, cạnh các tấm nền phụ · ${cat}`, "Tấm nền", "nen"]);
-  else ds.push([2, "N", "Nền biển", loai === "trung_alu" ? "nguyên tấm, khoét chỗ tấm nền phụ" : "cắt thủng dưới chi tiết · giữ lõi 1mm", "Nền", "nen"]);
+  else ds.push([2, "N", "Nền biển", alu ? "nguyên tấm · chữ số dán lên mặt" : "cắt thủng dưới chi tiết · giữ lõi 1mm", "Nền", "nen"]);
   const xe = loai === "led" || loai === "trung_inox" ? " · xẻ khớp cầu giữ lõi" : "";
   for (const k of ["3", "5"]) if (soDem(k)) ds.push([2, k, `Đệm / chân ${k}mm`, `${soDem(k)} chi tiết${xe}`, "Đệm", "dem" + k]);
   return ds;
