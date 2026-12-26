@@ -175,14 +175,14 @@ export function analyzeFull(cap, S = DEFAULT_SET, sampler = null, { gop = "auto"
   const store = { shapes, runs: runsOk, cands: cands.slice(0, 6), plateIdx: 0, kich: D, nCum: cum.length, coGhep: false };
   const signs = [];
   for (const c of cum) {
-    const t = vienCum(c, thuTu), A = buildElements(t.g, shapes, runsOk, cap, S, t.ghep); A.plateRgb = toHex(t.rgb);
+    const t = vienCum(c, thuTu), A = buildElements(t.g, shapes, runsOk, cap, S, t.ghep); A.plateRgb = toHex(t.rgb); A.platePhang = t.kind === "fill";
     if (!A.els.some((e) => e.kind !== "screw")) continue; // khung trơn (ô màu, khung ghi chú) không phải biển
     signs.push({ A, plateRgb: toHex(t.rgb), cands: [...(t.ghep ? [t] : []), ...cands.filter((c) => inB(c.b, t.b))].slice(0, 6), plateIdx: 0, qty: 1, on: true, ghep: t.ghep ? t.ghep.ps.length : 0 });
     if (t.ghep) store.coGhep = true;
   }
   if (signs.length === 1 && signs[0].ghep) return { A: signs[0].A, store: { ...store, cands: signs[0].cands }, plateRgb: signs[0].plateRgb, signs };
   if (signs.length < 2) { // 1 biển: giữ đúng cách cũ (khung lớn nhất)
-    const A = buildElements(cands[0].g, shapes, runsOk, cap, S); A.plateRgb = toHex(cands[0].rgb);
+    const A = buildElements(cands[0].g, shapes, runsOk, cap, S); A.plateRgb = toHex(cands[0].rgb); A.platePhang = cands[0].kind === "fill";
     return { A, store, plateRgb: toHex(cands[0].rgb), signs: [{ A, plateRgb: toHex(cands[0].rgb), cands: store.cands, plateIdx: 0, qty: 1, on: true }] };
   }
   // thứ tự: artboard/hàng trên xuống, trái sang phải
@@ -365,12 +365,19 @@ function timSo(A) {
   if (to) for (const e of to.els) e.chinh = e.doan = true;
 }
 export const demMac = (e) => (e.nhom === "noi" && e.chinh ? "5" : "3");
+// tấm nền theo màu sale vẽ: bạc → xước bạc, vàng → gương vàng, đen → xước đen, trắng phẳng → Alu trắng sữa (INOX không có trắng → bạc); màu khác → mặc định của loại biển
+export function nenTheoMau(A, loai) {
+  const inox = loai === "trung_inox" || loai === "led", BAC = inox ? "INOX304 xước bạc 1mm" : "Alu xước bạc 3mm", VANG = inox ? "INOX304 gương vàng 1mm" : "Alu vàng gương 3mm";
+  if (A.plateRgb) {
+    const c = hex2(A.plateRgb), k = metalOf(c.map((v) => v / 255));
+    if (A.platePhang && Math.min(...c) >= 225) return inox ? BAC : "Alu trắng sữa 3mm";
+    if (k === "bac") return BAC; if (k === "vang") return VANG; if (k === "den" && inox) return "INOX304 xước đen 1mm";
+  }
+  return loai === "led" ? BAC : VANG;
+}
 export function defaults(A, loai, kho, S = DEFAULT_SET) {
   timChinh(A);
-  const plateMetal = A.els.length ? null : null;
-  // biển ghép nhiều tấm mà tấm chính vẽ trắng → cùng vật liệu với tấm nền phụ trắng (không phải nền vàng mặc định)
-  if (!A.nenMat && A.plateRgb && Math.min(...hex2(A.plateRgb)) >= 245 && A.els.some((e) => e.kind === "panel") && loai !== "re") A.nenMat = loai === "trung_alu" ? "Alu xước bạc 3mm" : "INOX304 xước bạc 1mm";
-  A.nenMat = A.nenMat || (loai === "trung_inox" || loai === "led" ? (loai === "led" ? "INOX304 xước bạc 1mm" : "INOX304 gương vàng 1mm") : "Alu vàng gương 3mm");
+  A.nenMat = A.nenMat || nenTheoMau(A, loai);
   const day = loai === "re" || loai === "led" ? "2mm" : "3mm";
   for (const e of A.els) {
     e.nhom = "noi"; e.mat = ""; e.dem = "";
@@ -382,7 +389,7 @@ export function defaults(A, loai, kho, S = DEFAULT_SET) {
     } else if (e.kind === "panel") e.nhom = "panel";
     if (e.nhom === "in" || e.nhom === "bo") continue;
     // vật liệu mặt
-    if (e.kind === "panel") e.mat = loai === "trung_alu" ? (e.metal === "vang" ? "Alu vàng gương 3mm" : "Alu xước bạc 3mm") : (e.metal === "vang" ? "INOX304 gương vàng 1mm" : "INOX304 xước bạc 1mm");
+    if (e.kind === "panel") e.mat = loai === "trung_alu" ? (e.metal === "vang" ? "Alu vàng gương 3mm" : !e.metal && Math.min(...e.rgb) >= 0.88 ? "Alu trắng sữa 3mm" : "Alu xước bạc 3mm") : (e.metal === "vang" ? "INOX304 gương vàng 1mm" : "INOX304 xước bạc 1mm");
     else if (e.metal === "bac" || e.metal === "vang") e.mat = loai === "trung_alu" ? (e.metal === "vang" ? "Alu vàng gương 3mm" : "Alu xước bạc 3mm") : loai === "led" ? `Mica đen ${day}` : (e.metal === "vang" ? "INOX304 gương vàng 1mm" : "INOX304 xước bạc 1mm");
     else if (e.multi) e.mat = `Mica trắng ${day} + in UV`;
     else { const k = khoMatch(e.rgb, kho, S); e.mat = k ? `${k} ${day}` : `Mica trắng ${day} + in UV`; }

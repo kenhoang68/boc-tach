@@ -54,7 +54,7 @@ async function lamNetTaiCho(idxs, onTick) {
 }
 const anhEls = () => A.els.map((e) => ({ id: e.id, anh: netView(e) }));
 function elView(e) {
-  return { anh: netView(e), id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber, chinh: !!e.chinh, doan: !!e.doan, vai: e.vai || "",
+  return { anh: netView(e), id: e.id, kind: e.kind, name: e.name, a: e.a, b: e.b, rgb: R.toHex(e.rgb), multi: e.multi, metal: e.metal, isNumber: e.isNumber, chinh: !!e.chinh, doan: !!e.doan, vai: e.vai || "", matCu: e.matCu || "",
     parent: e.parent, inFrame: e.inFrame, rings: simplify(e.g), nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, tran: R.nhoRa(A, e), phu: R.mauPhu(e).map((p) => ({ hex: p.hex, a: p.a })) };
 }
 async function renderPreview() { // ảnh biển (mọi chi tiết đúng màu) để hiển thị
@@ -113,7 +113,7 @@ function splitEl(e) {
 }
 let loaiNay = "", ghiSale = [], khoTam = [], donCty = false; // ghi chú sale trong file đang mở · tên tấm trong Kho
 // gán mặc định theo loại biển rồi áp vật liệu sale ghi trong file
-function macDinh(A, m) { loaiNay = m.loai; A.congTy = donCty; if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale) : null; }
+function macDinh(A, m) { loaiNay = m.loai; A.congTy = donCty; if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale, m.S) : null; }
 const mm = (g) => g.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC]));
 const deView = () => { const d = R.vienDe(A, loaiNay); const t = R.tamNen(A, loaiNay); return { deRings: mm(d.g), DB: d.b, nen: t && { rings: mm(t.g), b: t.b, a: t.a } }; }; // viền đế ngoài cùng
 let cheGop = "auto";
@@ -190,12 +190,12 @@ self.onmessage = async (ev) => {
       prog("Đang tách lại theo viền mới…", 0.3);
       store.plateIdx = m.idx;
       A = R.buildElements(store.cands[m.idx].g, store.shapes, store.runs, cap, m.S, store.cands[m.idx].ghep);
-      A.plateRgb = R.toHex(store.cands[m.idx].rgb);
+      A.plateRgb = R.toHex(store.cands[m.idx].rgb); A.platePhang = store.cands[m.idx].kind === "fill";
       macDinh(A, m);
       await sendAnalysis();
     } else if (m.type === "defaults") {
       for (const b of bien.length ? bien : [{ A }]) { b.A.nenMat = null; macDinh(b.A, m); }
-      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, chinh: !!e.chinh, doan: !!e.doan, vai: e.vai || "" })), nenMat: A.nenMat, vlGhi: A.vlGhi, ...deView() });
+      post("assign", { els: A.els.map((e) => ({ id: e.id, nhom: e.nhom, mat: e.mat, dem: e.dem, loD: e.loD, chinh: !!e.chinh, doan: !!e.doan, vai: e.vai || "", matCu: e.matCu || "" })), nenMat: A.nenMat, vlGhi: A.vlGhi, ...deView() });
     } else if (m.type === "vien") { // đổi nhóm chi tiết nhô ra ngoài → tính lại viền đế
       applyAssign(m.assign); loaiNay = m.loai; post("vien", deView());
     } else if (m.type === "plateEl") { // "Đặt làm viền biển": lấy viền ngoài của chi tiết đang chọn
@@ -204,7 +204,7 @@ self.onmessage = async (ev) => {
       prog("Đang tách lại theo viền mới…", 0.3);
       const plate = G.outerOnly(el.g);
       A = R.buildElements(plate, store.shapes, store.runs, cap, m.S);
-      A.plateRgb = R.toHex(el.rgb); store.plateIdx = -1;
+      A.plateRgb = R.toHex(el.rgb); A.platePhang = el.parts.every((p) => p.kind === "fill"); store.plateIdx = -1;
       macDinh(A, m);
       await sendAnalysis();
     } else if (m.type === "merge") {
