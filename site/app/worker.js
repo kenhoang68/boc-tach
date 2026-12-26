@@ -116,12 +116,19 @@ let loaiNay = "", ghiSale = [], khoTam = [], donCty = false; // ghi chú sale tr
 function macDinh(A, m) { loaiNay = m.loai; A.congTy = donCty; if (m.khoTam) khoTam = m.khoTam; R.defaults(A, m.loai, m.kho, m.S); A.vlGhi = ghiSale.length ? apVatLieu(A, m.loai, m.kho, khoTam, ghiSale) : null; }
 const mm = (g) => g.map((p) => p.map((q) => [q.X / G.SC, q.Y / G.SC]));
 const deView = () => { const d = R.vienDe(A, loaiNay); const t = R.tamNen(A, loaiNay); return { deRings: mm(d.g), DB: d.b, nen: t && { rings: mm(t.g), b: t.b, a: t.a } }; }; // viền đế ngoài cùng
+let cheGop = "auto";
+function tachBien(m, che) {
+  const res = R.analyzeFull(cap, m.S, (box) => sampleShadeColors(mupdf, cap.page, cap.shapes, box, cap.pages), { gop: che });
+  cheGop = che; bien = res.signs; cur = 0; // giữ lại dữ liệu để đổi viền biển / gộp chi tiết
+  for (const b of bien) { b.A.plateRgb = b.plateRgb; macDinh(b.A, m); }
+  A = bien[0].A; store = { ...res.store, cands: bien[0].cands, plateIdx: 0 };
+}
 async function sendAnalysis() {
   A.VB = G.bounds(G.union(A.plate, ...A.els.filter((e) => e.kind !== "screw").map((e) => e.g)));
   const png = await renderPreview();
   if (bien[cur]) { bien[cur].A = A; bien[cur].plateIdx = store.plateIdx; }
-  const bienV = bien.map((b) => { const k = R.vienDe(b.A, loaiNay).b; return { w: k[2] - k[0], h: k[3] - k[1], n: b.A.els.length, qty: b.qty, on: b.on }; });
-  post("analysis", { vlGhi: A.vlGhi || null, plateRings: mm(A.plate), ...deView(), bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
+  const bienV = bien.map((b) => { const k = R.vienDe(b.A, loaiNay).b; return { w: k[2] - k[0], h: k[3] - k[1], tw: b.A.PB[2] - b.A.PB[0], th: b.A.PB[3] - b.A.PB[1], n: b.A.els.length, qty: b.qty, on: b.on }; });
+  post("analysis", { gop: { che: cheGop, ghep: (bien[cur] && bien[cur].ghep) || 0, kich: store && store.kich && store.kich.length > 1 ? store.kich : [] }, vlGhi: A.vlGhi || null, plateRings: mm(A.plate), ...deView(), bien: bienV, cur, PB: A.PB, VB: A.VB, els: A.els.map(elView), plateCands: store.cands.map((c) => ({ w: c.b[2] - c.b[0], h: c.b[3] - c.b[1] })), plateIdx: store.plateIdx, nenMat: A.nenMat, png, nImg: cap.images.filter((b) => !b.that).length, nAnh: cap.images.filter((b) => b.that).length, nText: cap.glyphs.length });
 }
 
 self.onmessage = async (ev) => {
@@ -166,12 +173,11 @@ self.onmessage = async (ev) => {
       vay = null; qr = null;
       prog("Đang tách chi tiết…", 0.3);
       cap.anhThat = timAnhThat(mupdf, cap); // ảnh thật cần in (khác ảnh hiệu ứng mockup)
-      const sampler = (box) => sampleShadeColors(mupdf, cap.page, cap.shapes, box, cap.pages);
-      // giữ lại dữ liệu để đổi viền biển / gộp chi tiết
-      const res = R.analyzeFull(cap, m.S, sampler);
-      bien = res.signs; cur = 0;
-      for (const b of bien) { b.A.plateRgb = b.plateRgb; macDinh(b.A, m); }
-      A = bien[0].A; store = { ...res.store, cands: bien[0].cands, plateIdx: 0 };
+      tachBien(m, "auto");
+      await sendAnalysis();
+    } else if (m.type === "gopBien") { // người bóc tách báo app nhận sai số biển: "mot" = tất cả là 1 biển, "tach" = mỗi tấm 1 biển
+      prog(m.che === "mot" ? "Đang gộp thành 1 biển…" : "Đang tách riêng từng tấm…", 0.3);
+      tachBien(m, m.che);
       await sendAnalysis();
     } else if (m.type === "bien") { // chuyển sang xem biển khác trong file
       applyAssign(m.assign); A.nenMat = m.nenMat;
@@ -183,7 +189,7 @@ self.onmessage = async (ev) => {
     } else if (m.type === "plate") {
       prog("Đang tách lại theo viền mới…", 0.3);
       store.plateIdx = m.idx;
-      A = R.buildElements(store.cands[m.idx].g, store.shapes, store.runs, cap, m.S);
+      A = R.buildElements(store.cands[m.idx].g, store.shapes, store.runs, cap, m.S, store.cands[m.idx].ghep);
       A.plateRgb = R.toHex(store.cands[m.idx].rgb);
       macDinh(A, m);
       await sendAnalysis();
@@ -316,8 +322,9 @@ async function renderThanhPham(loai, S, A) {
   const cv = new OffscreenCanvas(W, H), c = cv.getContext("2d");
   const path = (g) => { const p = new Path2D(); for (const r of g) { r.forEach((q, i) => { const x = (q.X / G.SC - PB[0]) * s + pad, y = (q.Y / G.SC - PB[1]) * s + pad; i ? p.lineTo(x, y) : p.moveTo(x, y); }); p.closePath(); } return p; };
   if (VD.nho.length) { c.fillStyle = COL(R.lopMat(loai, S, "de")); c.fill(path(VD.g), "evenodd"); }
-  c.fillStyle = COL(A.nenMat || ""); c.fill(path(A.plate), "evenodd");
+  { const nenC = A.nenMat === R.KO ? ["lot", "danden", "de"].map((k) => R.lopMat(loai, S, k)).find((x) => x && x !== R.KO) || "" : A.nenMat || ""; c.fillStyle = COL(nenC); c.fill(path(A.plate), "evenodd"); }
   const drawEl = (e) => {
+    if (e.mat === R.KO && (e.nhom === "noi" || e.nhom === "panel")) return;
     const noi = e.nhom === "noi" || e.nhom === "panel";
     if (noi) { c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 6; c.shadowOffsetX = 3; c.shadowOffsetY = 4; }
     const km = noi && R.tachKham(e.mat);

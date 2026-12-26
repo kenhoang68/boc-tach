@@ -9,12 +9,13 @@ const FONT = (w, px) => `${w} ${px}px "Segoe UI", "Be Vietnam Pro", Arial, sans-
 const NHOM = { noi: "Nổi", panel: "Tấm nền phụ", in: "In UV lên nền", am: "Âm bản", bo: "Bỏ qua", nen: "Tấm nền", lo: "Lỗ khoan" };
 const MAY = { "01_LASER_MICA": "Laser mica", "02_CNC_ALU": "CNC alu", "03_LASER_INOX": "Laser fiber INOX", "04_IN_UV": "In UV", "05_CAT_FOMEX": "Cắt fomex" };
 
+const boKO = (ds) => ds.filter((x) => !x.includes(R.KO));
 function lopLap(loai, A, S, ranh, nguon) { // thứ tự lắp từ dưới lên
   const nen = A.nenMat, m = (k) => { const t = R.lopMat(loai, S, k); return /^Mica/.test(t) ? "m" + t.slice(1) : t; };
   const am = A.els.some((e) => e.nhom === "am" && e.mat) ? " + ghép ô màu âm bản" : "";
   if (loai === "re") return [`Nền ${nen} (CNC cắt trước)`, "In UV lên nền (có lót trắng)", "Dán số nổi mica"];
-  if (loai === "led") return [...(nguon ? [`Bộ ốp nguồn ${N.BO[nguon.k].ten} phía sau đế`] : []), `Đế ${m("de")}${ranh ? ` (khoét ${ranh})` : nguon ? " (rãnh chữ U + khe luồn dây)" : ""}`, `Khung viền ${m("vien")} rỗng ${S.vienLED}mm`, `Dẫn đèn ${m("danden")}${am}`, `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"];
-  return [`Đế ${m("de")}`, `Lót ${m("lot")}${am}`, `Nền ${nen}`, "Tấm nền phụ + đệm", "Chi tiết nổi + đệm mica trong"];
+  if (loai === "led") return boKO([...(nguon ? [`Bộ ốp nguồn ${N.BO[nguon.k].ten} phía sau đế`] : []), `Đế ${m("de")}${ranh ? ` (khoét ${ranh})` : nguon ? " (rãnh chữ U + khe luồn dây)" : ""}`, `Khung viền ${m("vien")} rỗng ${S.vienLED}mm`, `Dẫn đèn ${m("danden")}${am}`, `Nền ${nen}`, "Chân sáng mica cháo", "Mặt chi tiết"]);
+  return boKO([`Đế ${m("de")}`, `Lót ${m("lot")}${am}`, `Nền ${nen}`, "Tấm nền phụ + đệm", "Chi tiết nổi + đệm mica trong"]);
 }
 
 // cắt chữ cho vừa bề rộng
@@ -96,8 +97,8 @@ export async function renderPhieuSX({ A, loai, S, ma, kh, out, sheets, prints, r
     c.fillStyle = off ? "#9aa" : INK; c.font = FONT(800, fs); c.fillText(String(e.id), cols[1][0] + 8, y);
     c.font = FONT(600, fs); c.fillText(fit(c, (e.chinh && e.nhom === "noi" ? "★ " : "") + e.name, cols[2][1] - 16), cols[2][0] + 8, y);
     c.font = FONT(500, fs); c.fillText(NHOM[e.nhom] || e.nhom, cols[3][0] + 8, y);
-    c.fillText(fit(c, e.nhom === "in" ? "In màu + lót trắng" : e.nhom === "am" ? `Cắt thủng · ${e.mat ? "ô " + e.mat : "lộ lớp dưới"}` : e.nhom === "lo" ? `Khoan Ø${+e.loD > 0 ? +e.loD : R.loCo(loai, S)}mm tại tâm` : e.mat || "—", cols[4][1] - 16), cols[4][0] + 8, y);
-    c.fillText(e.nhom === "am" ? "Giữ lõi" : e.dem && e.nhom !== "lo" ? `${loai === "led" ? "Chân" : "Đệm"} ${e.dem}mm${loai !== "re" && (e.nhom === "noi" || e.nhom === "panel") ? ` · nổi ${String(R.doNoi(e, A.els, loai, A.nenMat, S).v).replace(".", ",")}` : ""}` : "—", cols[5][0] + 8, y);
+    c.fillText(fit(c, e.nhom === "in" ? "In màu + lót trắng" : e.nhom === "am" ? `Cắt thủng · ${e.mat ? "ô " + e.mat : "lộ lớp dưới"}` : e.nhom === "lo" ? `Khoan Ø${+e.loD > 0 ? +e.loD : R.loCo(loai, S)}mm tại tâm` : e.mat === R.KO ? "Không cắt" : e.mat || "—", cols[4][1] - 16), cols[4][0] + 8, y);
+    c.fillText(e.nhom === "am" ? "Giữ lõi" : e.nhom === "noi" && loai !== "re" && !R.coDemThat(e, loai, S) ? "Dán mặt nền" : e.dem && e.nhom !== "lo" ? `${loai === "led" ? "Chân" : "Đệm"} ${e.dem}mm${loai !== "re" && (e.nhom === "noi" || e.nhom === "panel") ? ` · nổi ${String(R.doNoi(e, A.els, loai, A.nenMat, S).v).replace(".", ",")}` : ""}` : "—", cols[5][0] + 8, y);
     y += rowH;
   }
   c.strokeStyle = LINE; c.beginPath(); c.moveTo(M, y - rowH / 2); c.lineTo(W - M, y - rowH / 2); c.stroke();

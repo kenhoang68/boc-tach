@@ -93,7 +93,45 @@ export const nhomOf = (m) => (m.startsWith("INOX") ? "03_LASER_INOX" : m.startsW
 
 // ================= PHÂN TÍCH =================
 export function analyze(cap, S = DEFAULT_SET, sampler = null) { return analyzeFull(cap, S, sampler).A; }
-export function analyzeFull(cap, S = DEFAULT_SET, sampler = null) {
+// ---- 1 biển ghép từ nhiều tấm rời, không có khung chung (tấm bạc trên + tấm vàng giữa + tấm bạc dưới) ----
+// Dựa vào: các tấm sát nhau, thẳng mép hai đầu, và kích thước sale ghi trong file (35cm × 25cm) khớp với cả cụm.
+export const kichGhi = (runs) => [...new Set(runs.map((r) => /(\d+(?:[.,]\d+)?)\s*(cm|mm)\s*$/i.exec(r.text.trim())).filter(Boolean).map((m) => Math.round(parseFloat(m[1].replace(",", ".")) * (/cm/i.test(m[2]) ? 10 : 1))))];
+export const khopKich = (w, h, D) => { const co = (v) => D.some((d) => Math.abs(d - v) <= Math.max(4, 0.025 * d)); return co(w) && co(h); };
+const hopB = (...bs) => [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
+const keNhau = (a, b) => { // 2 khung kề nhau: khe hở, có thẳng mép 2 đầu không, phần kề chiếm bao nhiêu
+  const kx = Math.max(a[0], b[0]) - Math.min(a[2], b[2]), ky = Math.max(a[1], b[1]) - Math.min(a[3], b[3]), doc = ky >= kx, i = doc ? 0 : 1; // doc = chồng lên nhau theo chiều đứng
+  return { khe: Math.max(kx, ky), thang: Math.abs(a[i] - b[i]) <= 2 && Math.abs(a[i + 2] - b[i + 2]) <= 2, ke: -Math.min(kx, ky) / Math.min(a[i + 2] - a[i], b[i + 2] - b[i]), i: 1 - i };
+};
+function gopManh(tops, cands, D, che, coChiTiet) {
+  let cum = tops.map((t) => ({ b: t.b, ps: [t] })); const wh = (b) => [b[2] - b[0], b[3] - b[1]], khop = (b) => D.length > 0 && khopKich(...wh(b), D);
+  const nhap = (dk) => { for (let i = 0; i < cum.length; i++) for (let j = i + 1; j < cum.length; j++) if (dk(cum[i], cum[j])) { cum[i] = { b: hopB(cum[i].b, cum[j].b), ps: [...cum[i].ps, ...cum[j].ps] }; cum.splice(j, 1); i = -1; break; } };
+  if (che === "tach") return cum;
+  if (che === "mot") { const co = cum.filter((c) => c.ps.some(coChiTiet)), k = co.length ? [...co] : cum.slice(0, 1); for (const c of cum) if (!k.includes(c) && k.some((o) => { const n = keNhau(o.b, c.b); return n.thang && n.khe <= 60; })) k.push(c); cum = [{ b: hopB(...k.map((c) => c.b)), ps: k.flatMap((c) => c.ps) }]; }
+  else {
+    const goc = [...cum]; // cả cụm đứng gần nhau khớp đúng kích thước sale ghi → chắc chắn 1 biển
+    nhap((a, b) => { const k = keNhau(a.b, b.b); return k.khe <= 15 && k.ke > 0.5; });
+    cum = cum.flatMap((c) => (c.ps.length > 1 && khop(c.b) && c.ps.some(coChiTiet) ? [c] : goc.filter((g) => c.ps.includes(g.ps[0]))));
+    nhap((a, b) => { const k = keNhau(a.b, b.b), u = hopB(a.b, b.b); if (khop(a.b) || khop(b.b)) return false; // tự nó đã đúng khổ sale ghi → là 1 biển riêng
+      return k.khe <= 2 && k.thang && k.ke > 0.5 && (khop(u) || !D.length || ![a, b].some((c) => c.ps.length === 1 && !coChiTiet(c.ps[0])) || k.khe <= 0.5) && [...a.ps, ...b.ps].some(coChiTiet); });
+  }
+  // tấm chồng mép lên cụm và chìa hẳn ra ngoài (thẳng mép 2 đầu) cũng là 1 phần của biển
+  for (const c of cum) for (let them = true; them;) { them = false;
+    for (const p of cands) { if (c.ps.includes(p) || khop(c.b)) continue; const k = keNhau(c.b, p.b), dai = p.b[k.i + 2] - p.b[k.i], u = hopB(c.b, p.b), ra = u[k.i + 2] - u[k.i] - (c.b[k.i + 2] - c.b[k.i]);
+      if (k.thang && k.khe <= 0.5 && ra >= 5 && ra > 0.5 * dai && (!D.length || u[k.i + 2] - u[k.i] <= Math.max(...D) * 1.03) && !cum.some((o) => o !== c && keNhau(o.b, p.b).khe < 0)) { c.ps.push(p); c.b = u; them = true; } } }
+  return cum;
+}
+// các tấm của 1 cụm → 1 viền biển kín + cho biết tấm nào là tấm chính, tấm nào là tấm nền phụ
+function vienCum(c, thuTu) {
+  if (c.ps.length < 2) return c.ps[0];
+  const ps = [...c.ps].sort((p, q) => thuTu(p) - thuTu(q)), chinh = [...ps].sort((p, q) => q.a - p.a)[0]; let g = null;
+  for (const d of [0.15, 1.1, 8]) { const x = G.offset(G.offset(G.union(...ps.map((p) => p.g)), d, "miter"), -d, "miter"); if (G.polys(x).length === 1) { g = x; break; } }
+  g = g ? G.outerOnly(g) : G.rect(...c.b);
+  return { g, b: G.bounds(g), a: G.area(g), rgb: chinh.rgb, kind: chinh.kind, src: chinh.src, ghep: { ps, chinh } };
+}
+// chữ số to đã thành hình (6A, 68): ≥ 2 mảnh cao bằng nhau, thẳng hàng, không phải khối chữ nhật → là ký tự, không phải tấm nền phụ
+const laKyTu = (s) => { const ps = G.polys(s.g).map((p) => ({ a: G.area(p.g), b: G.bounds(p.g) })).filter((p) => p.a > 0.03 * s.a), h = s.b[3] - s.b[1];
+  return ps.length >= 2 && ps.every((p) => p.b[3] - p.b[1] > 0.85 * h && p.a < 0.88 * (p.b[2] - p.b[0]) * (p.b[3] - p.b[1])); };
+export function analyzeFull(cap, S = DEFAULT_SET, sampler = null, { gop = "auto" } = {}) {
   const shapes = [], khungG = new WeakMap();
   for (const s of cap.shapes) {
     if (s.alpha !== undefined && s.alpha < 0.15) continue; // gần như trong suốt (vân xước, ánh sáng mockup…) → không phải vật liệu
@@ -131,14 +169,18 @@ export function analyzeFull(cap, S = DEFAULT_SET, sampler = null) {
   const cham = (b, B) => b[0] < B[2] && B[0] < b[2] && b[1] < B[3] && B[1] < b[3];
   const tops = []; // từ lớn đến nhỏ, bỏ khung chạm/chồng lên biển đã nhận (tấm nền phụ tràn mép, bản sao clip)
   for (const c of cands) if (!tops.some((t) => cham(c.b, t.b))) tops.push(c);
-  if (sampler) { for (const t of tops.length ? tops : [cands[0]]) sampler(t.b); for (const sh of shapes) if (sh.kind === "shade" && sh.src.rgb) sh.rgb = sh.src.rgb; }
-  const store = { shapes, runs: runsOk, cands: cands.slice(0, 6), plateIdx: 0 };
+  const D = kichGhi(dimRuns), coCT = new Map(), coChiTiet = (t) => { if (!coCT.has(t)) coCT.set(t, buildElements(t.g, shapes, runsOk, cap, S).els.some((e) => e.kind !== "screw")); return coCT.get(t); };
+  const cum = tops.length ? gopManh(tops, cands, D, gop, coChiTiet) : [], thuTu = (s) => shapes.indexOf(s);
+  if (sampler) { for (const t of cum.length ? cum : [cands[0]]) sampler(t.b); for (const sh of shapes) if (sh.kind === "shade" && sh.src.rgb) sh.rgb = sh.src.rgb; }
+  const store = { shapes, runs: runsOk, cands: cands.slice(0, 6), plateIdx: 0, kich: D, nCum: cum.length, coGhep: false };
   const signs = [];
-  for (const t of tops) {
-    const A = buildElements(t.g, shapes, runsOk, cap, S); A.plateRgb = toHex(t.rgb);
+  for (const c of cum) {
+    const t = vienCum(c, thuTu), A = buildElements(t.g, shapes, runsOk, cap, S, t.ghep); A.plateRgb = toHex(t.rgb);
     if (!A.els.some((e) => e.kind !== "screw")) continue; // khung trơn (ô màu, khung ghi chú) không phải biển
-    signs.push({ A, plateRgb: toHex(t.rgb), cands: cands.filter((c) => inB(c.b, t.b)).slice(0, 6), plateIdx: 0, qty: 1, on: true });
+    signs.push({ A, plateRgb: toHex(t.rgb), cands: [...(t.ghep ? [t] : []), ...cands.filter((c) => inB(c.b, t.b))].slice(0, 6), plateIdx: 0, qty: 1, on: true, ghep: t.ghep ? t.ghep.ps.length : 0 });
+    if (t.ghep) store.coGhep = true;
   }
+  if (signs.length === 1 && signs[0].ghep) return { A: signs[0].A, store: { ...store, cands: signs[0].cands }, plateRgb: signs[0].plateRgb, signs };
   if (signs.length < 2) { // 1 biển: giữ đúng cách cũ (khung lớn nhất)
     const A = buildElements(cands[0].g, shapes, runsOk, cap, S); A.plateRgb = toHex(cands[0].rgb);
     return { A, store, plateRgb: toHex(cands[0].rgb), signs: [{ A, plateRgb: toHex(cands[0].rgb), cands: store.cands, plateIdx: 0, qty: 1, on: true }] };
@@ -164,7 +206,7 @@ export function gopTrung(signs) {
   return out;
 }
 
-export function buildElements(plate, shapes, runs, cap, S = DEFAULT_SET) {
+export function buildElements(plate, shapes, runs, cap, S = DEFAULT_SET, ghep = null) {
   const PB = G.bounds(plate), PA = G.area(plate);
   const near = (b) => { const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; return cx > PB[0] - 1 && cx < PB[2] + 1 && cy > PB[1] - 1 && cy < PB[3] + 1; };
   const PW = PB[2] - PB[0], PH = PB[3] - PB[1];
@@ -176,9 +218,15 @@ export function buildElements(plate, shapes, runs, cap, S = DEFAULT_SET) {
   const corners = [[PB[0], PB[1]], [PB[2], PB[1]], [PB[0], PB[3]], [PB[2], PB[3]]];
   const isScrew = (b) => b[2] - b[0] < 22 && b[3] - b[1] < 22 && corners.some(([x, y]) => Math.hypot((b[0] + b[2]) / 2 - x, (b[1] + b[3]) / 2 - y) < 30);
   const screws = pool.filter((s) => isScrew(s.b)); { const set = new Set(screws); pool = pool.filter((s) => !set.has(s)); }
-  // tấm nền phụ (>15% mặt biển)
-  const panelShapes = pool.filter((s) => s.a >= 0.15 * PA && s.kind !== "stroke");
   const panels = [];
+  if (ghep) { // biển ghép nhiều tấm: tấm cùng màu tấm chính là nền chính, khác màu là tấm nền phụ (trừ phần bị tấm vẽ sau đè lên)
+    const { ps, chinh } = ghep, trung = (s, p) => Math.abs(p.a - s.a) < 0.05 * p.a && p.b.every((v, i) => Math.abs(v - s.b[i]) < 1.5);
+    pool = pool.filter((s) => s.kind === "stroke" || !ps.some((p) => trung(s, p)));
+    ps.forEach((p, i) => { if (p === chinh || p.rgb.every((v, k) => Math.abs(v - chinh.rgb[k]) < 0.16)) return;
+      const sau = ps.slice(i + 1), g = sau.length ? G.diff(p.g, G.union(...sau.map((q) => q.g))) : p.g, a = G.area(g); if (a > 50) panels.push({ ...p, g, a, b: G.bounds(g) }); });
+  }
+  // tấm nền phụ (>15% mặt biển)
+  const panelShapes = pool.filter((s) => s.a >= 0.15 * PA && s.kind !== "stroke" && !laKyTu(s));
   for (const s of panelShapes.sort((p, q) => (p.kind === "shade" ? -1 : 1))) {
     if (panels.some((p) => Math.abs(p.a - s.a) < 0.03 * s.a && Math.abs(p.b[0] - s.b[0]) < 1.5 && Math.abs(p.b[1] - s.b[1]) < 1.5)) continue;
     panels.push(s);
@@ -445,6 +493,7 @@ export function moTaLo(ls, S) {
 }
 
 // ---- vật liệu các lớp app tự sinh (đế, viền/lót, dẫn đèn, đệm) — thợ đổi được từng lớp qua S.matLop ----
+export const KO = "Không chọn"; // người bóc tách bỏ 1 lớp / 1 vật liệu: không xuất file cắt, không tính độ dày
 export const LOP_MAT = {
   led: { de: "Mica trắng sữa 2mm", vien: "Mica cháo 3mm", danden: "Mica cháo 3mm", dem3: "Mica cháo 3mm", dem5: "Mica cháo 5mm" },
   trung: { de: "Mica trắng sữa 2mm", lot: "Mica trong 3mm", dem3: "Mica trong 3mm", dem5: "Mica trong 5mm" },
@@ -491,11 +540,12 @@ export function donVun(g) {
 // Tấm nền có cắt thủng dưới chữ số không — xét theo đèn + vật liệu, không theo tên loại biển:
 //  có đèn: luôn thủng cho ánh sáng lọt qua; không đèn: INOX mỏng thủng để đệm chui qua dán xuống lót, Alu chỉ cắt đường bao, chữ số dán lên mặt.
 export const thungQua = (loai, mat) => loai !== "re" && (/^INOX/.test(mat || "") || (loai === "led" && /^Alu/.test(mat || "")));
-const dayTam = (m) => +dayMm(m || "").replace(",", ".");
+const dayTam = (m) => (m === KO ? 0 : +dayMm(m || "").replace(",", "."));
 export const dayDem = (dem, loai, S) => (dem || "").split("+").filter(Boolean).reduce((t, k) => t + dayTam(lopMat(loai, S, "dem" + k)), 0);
+export const coDemThat = (e, loai, S) => dayDem(e.dem, loai, S) > 0;
 // Độ nổi = mặt dưới chi tiết cao hơn mặt tấm nền bao nhiêu mm. Tấm cắt thủng thì đệm chui qua lỗ nên phải trừ độ dày tấm.
 export function doNoi(e, els, loai, nenMat, S) {
-  const cha = els.find((p) => p.id === e.parent && p.nhom === "panel"), mat = cha ? cha.mat : nenMat, thung = e.nhom === "panel" || thungQua(loai, mat);
+  const cha = els.find((p) => p.id === e.parent && p.nhom === "panel"), mat = cha ? cha.mat : nenMat, thung = e.nhom === "panel" || (thungQua(loai, mat) && coDemThat(e, loai, S)); // không đệm → không khoét, dán thẳng lên mặt tấm nền
   const v = Math.round((dayDem(e.dem, loai, S) - (thung ? dayTam(mat) : 0)) * 10) / 10;
   return { v, thung, mat, chim: e.nhom === "noi" && thung && v <= 0 };
 }
@@ -551,7 +601,8 @@ function bocBien(A, loai, S, tag) {
   const isAlu = (m) => m.startsWith("Alu"), isInox = (m) => m.startsWith("INOX");
   // ---- tấm nền ----
   const nenMat = A.nenMat;
-  const onNen = noi.filter((e) => e.parent === "nen");
+  const khoet = (e) => e.nhom === "panel" || loai === "re" || coDemThat(e, loai, S); // chi tiết không đệm dán thẳng lên mặt, không khoét tấm dưới
+  const onNen = noi.filter((e) => e.parent === "nen" && khoet(e));
   // lỗ trên Alu: dao CNC tròn nên góc lỗ bị bo → nới 0,3mm cho đệm / chân góc vuông vẫn lọt; nét mảnh hơn dao thì báo hụt
   const loAlu = (g) => G.offset(G.offset(G.offset(g, 0.3, "miter"), -R, "round"), R, "round"), hutAlu = (g, lo) => G.area(G.diff(g, lo)) > 0.03 * G.area(g);
   const CB_HUT = `CẢNH BÁO: có nét chữ mảnh hơn dao CNC ${S.daoCNC}mm, lỗ bị hụt — cân nhắc nền INOX`;
@@ -571,6 +622,7 @@ function bocBien(A, loai, S, tag) {
   if (rAm) { cau.nen = [...cau.nen, ...rAm.cau]; notes.push(...rAm.notes); }
   // lớp ngay dưới mặt có chữ âm bản: khoét ô màu + cắt tấm màu cùng hình ghép vào
   const ghepMau = (lopG, mat, ds, ten) => {
+    if (mat === KO) return lopG;
     for (const o of oMau(ds, lopG, holes, noi.filter((e) => !ds.some((d) => d.parent === e.id)))) {
       const m = o.mat.replace(/\d+(?:[.,]\d+)?mm/, `${dayMm(mat)}mm`), b = G.bounds(o.g); lopG = G.diff(lopG, o.g);
       phoi.push({ mat: m, ma: `${tag}MAU-CT${o.ids.join("-")}`, g: o.g });
@@ -611,7 +663,7 @@ function bocBien(A, loai, S, tag) {
   const prints = []; // {ten, piece, items, opts}
   for (const e of noi) {
     let g = e.gc;
-    const children = noi.filter((c) => c.parent === e.id), amCon = am.filter((c) => c.parent === e.id);
+    const children = noi.filter((c) => c.parent === e.id && khoet(c)), amCon = am.filter((c) => c.parent === e.id);
     if (amCon.length) { const r = catAm(g, amCon, e.mat, S); g = r.g; cau[e.id] = r.cau; notes.push(...r.notes.map((n) => `${e.name}: ${n}`)); }
     if (children.length && e.nhom === "panel" ? thungQua(loai, e.mat) : children.length && isInox(e.mat)) { // tấm có chi tiết dán lên -> thủng + giữ lõi
       const alu = isAlu(e.mat), cg = G.union(...children.map((c) => c.gc)), lo = alu ? loAlu(cg) : cg, r = giuLoi(G.diff(g, lo), alu ? 2 : 1, S.loiTo); if (alu && r.cau.length) notes.push(`${e.name}: ${CAU_ALU}`); if (alu && hutAlu(cg, lo)) notes.push(`${e.name}: ${CB_HUT}`); g = r.g; cau[e.id] = [...(cau[e.id] || []), ...r.cau]; notes.push(`${e.name}: ` + (r.notes.join("; ") || "không có lõi rời"));
@@ -652,6 +704,10 @@ function bocBien(A, loai, S, tag) {
     const lines = lineEls.map((e) => ({ g: G.diff(e.gc, G.offset(e.gc, -S.netDinhVi, "miter")) }));
     prints.push({ ten: `${t.ten}_in-len-tam`, mat: t.mat, piece: t.piece, items, opts: { vungIn, vungTrang: ins.length ? G.offset(vungIn, -S.thuTrang) : [], lines } });
   }
+  const boLop = [...lop.filter((l) => l[2] === KO).map((l) => l[1]), ...["3", "5"].filter((k) => lopMat(loai, S, "dem" + k) === KO && noi.some((e) => (e.dem || "").split("+").includes(k))).map((k) => `đệm ${k}mm`), ...noi.filter((e) => e.mat === KO).map((e) => `mặt #${e.id} ${e.name}`)];
+  if (boLop.length) notes.push(`Không cắt (người bóc tách bỏ chọn): ${boLop.join(", ")}`);
+  { const dan = loai === "re" ? [] : noi.filter((e) => e.nhom === "noi" && e.mat !== KO && !coDemThat(e, loai, S)); if (dan.length) notes.push(`Dán thẳng lên mặt nền, không đệm: #${dan.map((e) => e.id).join(", #")}`); }
+  for (const ds of [phoi, prints]) ds.splice(0, ds.length, ...ds.filter((p) => p.mat !== KO));
   return { phoi, prints, notes, holes, loL, LO, nen, thung, ranhNote, nenMat, nguon };
 }
 // Gộp file in UV: các phôi in cùng vật liệu + độ dày (kể cả biển SL ×n) xếp lên 1 khung in theo hàng,
