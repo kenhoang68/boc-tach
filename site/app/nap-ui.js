@@ -174,4 +174,4 @@ async function tai() {
 }
 $("btnWhoOut").onclick = () => AU.logoutWorker();
 veCd(); veTin(); ve();
-AU.initGate({ title: "Nắp thăm trần", logo: "./img/logo.png", onState: ({ connected, who }) => { $("dbpill").textContent = connected ? "máy đã kết nối" : "chưa kết nối"; $("dbpill").className = connected ? "pill" : "pill off"; $("whopill").hidden = !who; $("whopill").textContent = who ? `Thợ: ${who.name}` : ""; } }).then(() => { tai(); setInterval(tai, 30000); });
+AU.initGate({ title: "Nắp thăm trần", logo: document.querySelector("header img").src, onState: ({ connected, who }) => { $("dbpill").textContent = connected ? "máy đã kết nối" : "chưa kết nối"; $("dbpill").className = connected ? "pill" : "pill off"; $("whopill").hidden = !who; $("whopill").textContent = who ? `Thợ: ${who.name}` : ""; } }).then(() => { tai(); setInterval(tai, 30000); });
