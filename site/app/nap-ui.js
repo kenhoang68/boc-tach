@@ -82,7 +82,7 @@ function hinhPhoi(p) {
 function hinhKe(K) {
   const k = 200 / Math.max(K.a, K.b), ox = 70, oy = 20, X = (x) => ox + x * k, Y = (y) => oy + (K.b - y) * k, hx = K.a * k, hy = K.b * k;
   let s = `<path d="M${K.pts.map(([x, y]) => X(x) + " " + Y(y)).join("L")}Z" fill="var(--accent-soft)" stroke="var(--fg)" stroke-width="1.5"/>`;
-  for (const [x, y] of K.lo) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="${CO_DINH.lo / 2 * k}" fill="var(--panel)" stroke="${DO}" stroke-width="2"/>` + tx(X(x), Y(y) - CO_DINH.lo / 2 * k - 7, `${so(x)} ; ${so(y)}`, { c: DO, z: 12 });
+  for (const [x, y] of K.lo) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="${CO_DINH.lo / 2 * k}" fill="var(--panel)" stroke="${DO}" stroke-width="2"/>` + tx(X(x), Y(y) + CO_DINH.lo / 2 * k + 15, `${so(x)} ; ${so(y)}`, { c: DO, z: 12 });
   if (K.chanTu) s += `<path d="M${X(0)} ${Y(K.b - K.chanTu)}H${X(K.a)}" stroke="${DO}" stroke-dasharray="6 3"/>` + tx(ox + hx / 2, Y(K.b - K.chanTu) + 16, `chấn vuông, cách mép ${so(K.chanTu)}`, { c: DO, z: 12 });
   else if (K.ngoai) s += tx(ox + hx / 2, oy + 24, "hàn 18 mm trên cùng", { z: 12 });
   s += mt(ox, oy + hy + 16, ox + hx, oy + hy + 16, XL) + tx(ox + hx / 2, oy + hy + 34, so(K.a), { c: "var(--accent)", z: 15 }) + mt(ox - 16, oy, ox - 16, oy + hy, XL) + tx(ox - 24, oy + hy / 2, so(K.b), { c: "var(--accent)", z: 15, r: -90 });
