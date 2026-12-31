@@ -118,7 +118,7 @@ function ve() {
   $("tKieu").textContent = duoc ? `Kiểu ${r.kieu}: ${TEN_KIEU[r.kieu]}` : "Kiểu bắt vít";
   $("hCat").innerHTML = duoc ? hinhCat(r) : "";
   $("btnXuat").disabled = !duoc || r.khoa; $("btnGui").hidden = !(xong && r.kieu === 0);
-  $("thu").hidden = CD.daDo; veDo();
+  $("thu").hidden = !CD.nhanThu; veDo();
 }
 
 // ---------- ảnh ----------
@@ -161,9 +161,9 @@ function veTin() {
 const CDT = { truChan: "Số trừ mỗi đường chấn", khe: "Khe nắp với khung, mỗi bên", lui: "Lùi vào để đi keo, mỗi bên", mepBetong: "Vít bê tông cách mép xi măng", mepTacke: "Tắc kê nhựa cách mép xi măng", thanhMin: "Bắt ngang: thành dày ít nhất", caoMin: "Bắt ngang: thành cao ít nhất", ra: "Nền phẳng: khung cách mép lỗ", ngan: "Thanh giữa ngắn hơn cỡ khung" };
 const GH = { truChan: [0, 5], khe: [0, 10], lui: [0, 30], mepBetong: [15, 120], mepTacke: [15, 120], thanhMin: [30, 200], caoMin: [70, 400], ra: [0, 200], ngan: [40, 80] };
 $("cdO").innerHTML = Object.entries(CDT).map(([k, t]) => `<div class="o" style="grid-template-columns:1fr auto"><label for="c_${k}">${t}${TAM[k] ? ` <span class="pill off">${TAM[k]}</span>` : ""}</label><input type="text" inputmode="decimal" id="c_${k}"></div>`).join("");
-const veCd = () => { for (const k in CDT) $("c_" + k).value = String(CD[k]).replace(".", ","); $("daDo").checked = !!CD.daDo; $("cdAi").textContent = CD.at ? `Sửa lần cuối: ${CD.by || "?"}, ${gio(CD.at)}` : ""; };
+const veCd = () => { for (const k in CDT) $("c_" + k).value = String(CD[k]).replace(".", ","); $("nhanThu").checked = !!CD.nhanThu; $("cdAi").textContent = CD.at ? `Sửa lần cuối: ${CD.by || "?"}, ${gio(CD.at)}` : ""; };
 async function luuCd(m) { CD = { ...CAI_DAT, ...m, by: tho(), at: new Date().toISOString() }; lsSet("nap_caidat", CD); veCd(); ve(); try { await AU.fbPut(`${NHANH}/caidat`, CD); toast("Đã lưu cài đặt cho mọi máy."); } catch { toast("Mới lưu trên máy này, chưa lưu được lên máy chủ."); } }
-$("btnCd").onclick = () => { const m = { daDo: $("daDo").checked }; for (const k in CDT) { const v = docSo($("c_" + k).value); if (v === null || v < GH[k][0] || v > GH[k][1]) return toast(`${CDT[k]}: nhập từ ${GH[k][0]} đến ${GH[k][1]} mm.`); m[k] = v; } luuCd(m); };
+$("btnCd").onclick = () => { const m = { nhanThu: $("nhanThu").checked }; for (const k in CDT) { const v = docSo($("c_" + k).value); if (v === null || v < GH[k][0] || v > GH[k][1]) return toast(`${CDT[k]}: nhập từ ${GH[k][0]} đến ${GH[k][1]} mm.`); m[k] = v; } luuCd(m); };
 $("btnCdGoc").onclick = () => { if (confirm("Đưa cài đặt về mặc định cho mọi máy?")) luuCd({}); };
 
 // ---------- máy chủ ----------

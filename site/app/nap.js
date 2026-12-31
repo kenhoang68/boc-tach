@@ -3,7 +3,7 @@
 
 export const CO_DINH = { cao: 25, cuon: 15, mep: 10, T: 1, hop: 20, hoKe: 0.5, dayKe: 1.5, lo: 8 }; // đã chốt
 export const CAI_DAT = {           // sửa được trong phần Cài đặt
-  truChan: 1.8, daDo: false,       // số trừ mỗi đường chấn; daDo = đã đo thật trên máy chấn của xưởng
+  truChan: 1.8, nhanThu: false,    // số trừ mỗi đường chấn (số tính, chưa đo trên máy xưởng); nhanThu = ghi nhãn BẢN THỬ lên trang và file
   khe: 1, lui: 5,                  // khe nắp – khung; lùi vào để đi keo
   mepBetong: 30, mepTacke: 50,     // tâm vít tới mép xi măng, theo loại vít
   thanhMin: 50, caoMin: 70,        // bắt ngang vào thành: thành dày / cao tối thiểu
@@ -153,7 +153,7 @@ const khongDau = (s) => String(s || "").replace(/đ/g, "d").replace(/Đ/g, "D").
 
 // file cắt chỉ có đường cắt (không lẫn đường chấn, tránh máy laser cắt nhầm); đường chấn nằm ở file riêng thư mục "chan"
 export function goiFile(i, r, { khach = "", tho = "", luc = new Date() } = {}) {
-  const thu = !r.cd.daDo, z = (v) => String(v).padStart(2, "0"), n0 = (v) => String(Math.round(v * 10) / 10).replace(".", "_");
+  const thu = !!r.cd.nhanThu, z = (v) => String(v).padStart(2, "0"), n0 = (v) => String(Math.round(v * 10) / 10).replace(".", "_");
   const ma = `nap_${n0(r.A)}x${n0(r.B)}`, dau = thu ? "BAN-THU_" : "";
   const goc = `${dau}${khongDau(khach) ? khongDau(khach) + "_" : ""}${ma}_${z(luc.getHours())}-${z(luc.getMinutes())}-${z(luc.getSeconds())}_${z(luc.getDate())}-${z(luc.getMonth() + 1)}-${luc.getFullYear()}`;
   const mat = { pts: r.p.pts }, f = [
@@ -167,7 +167,8 @@ export function goiFile(i, r, { khach = "", tho = "", luc = new Date() } = {}) {
 }
 export function chuCat(i, r, { khach = "", tho = "", luc = new Date() } = {}) {
   const L = [], p = r.p, ds = (a) => a.map((v) => (v === null || v === undefined ? "-" : s1(v))).join(" / ");
-  if (!r.cd.daDo) L.push("*** BẢN THỬ: số trừ đường chấn chưa đo trên máy xưởng. Chấn thử miếng nhỏ trước khi làm hàng khách. ***", "");
+  if (r.cd.nhanThu) L.push("*** BẢN THỬ: chấn thử miếng nhỏ trước khi làm hàng khách. ***", "");
+  L.push(`Số trừ mỗi đường chấn đã dùng: ${so(r.cd.truChan)} mm. Chấn xong lệch số thì báo quản lý sửa trong Cài đặt.`, "");
   L.push("NẮP THĂM TRẦN: DANH SÁCH CẮT", `Khách: ${khach || "-"}   Thợ: ${tho || "-"}   Lúc: ${luc.toLocaleString("vi-VN")}`, `Số bộ: ${i.bo || 1}`, "");
   L.push(`Khung dưới (phủ bì): ${s1(r.A)} x ${s1(r.B)} mm`, `Nắp (phủ bì):        ${s1(p.LA)} x ${s1(p.LB)} mm`, `Phôi tấm mặt:        ${s1(p.PA)} x ${s1(p.PB)} mm`, `Đường chấn, đo từ mép phôi: ${p.a.map(s1).join(" / ")} mm, chấn theo thứ tự 1, 2, 3, cùng một chiều`, `Ke bắt vít: kiểu ${r.kieu}, ${TEN_KIEU[r.kieu]}`, `Nắp lật về cạnh: ${TEN_CANH[i.mo]} (bản lề ở cạnh này)`, "");
   for (const d of r.dsCat) L.push(`- ${d.ten}: ${d.vt}, ${s1(d.dai)}${d.rong === null ? "" : " x " + s1(d.rong)} mm, ${d.tong} miếng. ${d.ghi}`);
@@ -181,7 +182,7 @@ export function chuCat(i, r, { khach = "", tho = "", luc = new Date() } = {}) {
 // ---------- tin báo quản lý: lưu ở nhánh riêng antam/nap/xuat/{mã}, không sửa dữ liệu khác ----------
 export function tinBao(i, r, { khach = "", tho = "", luc = new Date(), anh = [] } = {}) {
   const bo = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v === undefined ? null : v)));
-  return bo({ at: luc.toISOString(), by: tho, khach, khoa: r.kieu === 0, bao: r.bao, kieu: r.kieu, tieuDe: r.kieu === 0 ? "Không bắt được vít, đã khoá xuất file" : TEN_KIEU[r.kieu], ghi: [r.lyDo, ...r.canhBao, ...r.hoi].filter(Boolean), so: { coThanh: i.coThanh, D: i.D, R: i.R, T: i.T, H: i.H, L: i.L, LD: i.LD, LR: i.LR, tuong: i.tuong, mo: i.mo, vit: i.vit, bo: i.bo }, khung: r.A ? [r.A, r.B] : null, thu: !r.cd.daDo, anh });
+  return bo({ at: luc.toISOString(), by: tho, khach, khoa: r.kieu === 0, bao: r.bao, kieu: r.kieu, tieuDe: r.kieu === 0 ? "Không bắt được vít, đã khoá xuất file" : TEN_KIEU[r.kieu], ghi: [r.lyDo, ...r.canhBao, ...r.hoi].filter(Boolean), so: { coThanh: i.coThanh, D: i.D, R: i.R, T: i.T, H: i.H, L: i.L, LD: i.LD, LR: i.LR, tuong: i.tuong, mo: i.mo, vit: i.vit, bo: i.bo }, khung: r.A ? [r.A, r.B] : null, thu: !!r.cd.nhanThu, anh });
 }
 
 // ---------- zip không nén ----------

@@ -50,12 +50,12 @@ test("gần tường: báo nhưng không khoá", () => {
   assert.equal(tinh(phang([600, 600, 600], [500, 500, 500], { tuong: [98, 99, null, null] })).canhBao.length, 2);
 });
 test("file xuất: nhãn BẢN THỬ, file cắt không lẫn đường chấn, zip mở được", async () => {
-  const i = o(700, 700, 60, { bo: 3 }), r = tinh(i), g = goiFile(i, r, { khach: "Anh Đức / Q.1", tho: "Tuấn" });
+  const i = o(700, 700, 60, { bo: 3 }), r = tinh(i, { nhanThu: true }), g = goiFile(i, r, { khach: "Anh Đức / Q.1", tho: "Tuấn" });
   assert.ok(g.thuMuc.startsWith("BAN-THU_Anh-Duc-Q-1_nap_712x712_")); assert.ok(g.files.every((f) => f.name.split("/").pop().startsWith("BAN-THU_")));
   for (const f of g.files.filter((f) => f.name.endsWith("_CAT.dxf"))) assert.ok(!/\r\nLINE\r\n/.test(f.data), f.name);
   assert.equal((g.files.find((f) => f.name.endsWith("duong-chan.dxf")).data.match(/\r\nLINE\r\n/g) || []).length, 12);
   const z = await JSZip.loadAsync(zip(g.files)); assert.equal(Object.values(z.files).length, g.files.length); const txt = await z.file(g.files.at(-1).name).async("string"); assert.ok(txt.includes("BẢN THỬ") && txt.includes("12 miếng"));
-  const that = goiFile(i, tinh(i, { daDo: true })); assert.ok(!that.thuMuc.includes("BAN-THU")); assert.ok(!that.files.at(-1).data.includes("BẢN THỬ"));
+  const that = goiFile(i, tinh(i)); assert.ok(!that.files.some((f) => f.name.includes("BAN-THU"))); assert.ok(that.files.at(-1).data.includes("1,8 mm")); assert.ok(!that.files.at(-1).data.includes("BẢN THỬ"));
 });
 test("tin báo quản lý: đủ số đo, không có undefined (Firebase từ chối)", () => {
   for (const i of [o(700, 700, 45), o(700, 700, 70), phang([600, 600, 600], [500, 500, 500])]) { const t = tinBao(i, tinh(i), { khach: "A", tho: "B" }); assert.ok(t.bao && t.tieuDe && t.ghi.length); assert.ok(!JSON.stringify(t).includes("undefined")); }
